@@ -2,6 +2,7 @@
 # compose path) — the definition lives there, not in this repo.
 services:
   tesn:
+    # latest = newest release; pin X.Y (e.g. 0.2) to take only patch releases.
     image: ghcr.io/4rn0d/tesn:latest
     container_name: tesn
     restart: unless-stopped
