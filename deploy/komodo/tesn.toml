@@ -1,0 +1,15 @@
+# Draft Komodo resource for 4rn0d/HomeLab resources/. Match the field names to
+# the existing stack files there before committing.
+[[stack]]
+name = "tesn"
+[stack.config]
+server = "odin"
+run_directory = "/etc/komodo/stacks/tesn"
+file_paths = ["compose.yaml"]
+environment = """
+TESN_PORT=8411
+TESN_ADMIN_USERNAME=arnaud
+TESN_ADMIN_PASSWORD=[[TESN_ADMIN_PASSWORD]]
+"""
+# [[TESN_ADMIN_PASSWORD]] = a Komodo secret variable. Only used to create the
+# first account; can be removed once you have signed in.

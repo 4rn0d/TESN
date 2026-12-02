@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TESN Control
 
-## Getting Started
+Config and planning for the TESN channels (101, 102, 199). Next.js + SQLite,
+built to GHCR by GitHub Actions and deployed as a Komodo stack on Odin. See the
+build plan for phases; this is **P0 · Foundations**.
 
-First, run the development server:
+## Local
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```sh
+npm install
+npm run dev            # http://localhost:3000 — migrations run on start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+On first visit with an empty database you are sent to `/setup` to create the
+admin account.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `GET /api/health` → version and database status (503 if the DB is unusable). Public.
+- Schema lives in `src/db/schema.ts`. After changing it: `npm run db:generate`
+  and commit the new file in `drizzle/`. It is applied on the next start.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Sign-in
 
-## Learn More
+Built-in username + password (scrypt hash in SQLite, 30-day session cookie;
+only a SHA-256 of the session token is stored). Every page, Server Action and
+API route checks the session through `src/auth/dal.ts`; `src/proxy.ts` only
+redirects requests that carry no session cookie at all.
 
-To learn more about Next.js, take a look at the following resources:
+- **First account:** either open `/setup` once (only works while no account
+  exists), or set `TESN_ADMIN_USERNAME` / `TESN_ADMIN_PASSWORD` so the account
+  is created on start. The env pair is ignored once an account exists.
+- **Change password:** `/account`. Changing it signs out every other browser.
+- **OIDC (later, optional):** sessions record their sign-in `method` and
+  `user.password_hash` may be null, so an OIDC provider (e.g. Authentik) can be
+  added as a configurable extra method without changing the session layer.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deploy
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Push to `main` → `ghcr.io/4rn0d/tesn:latest` (+ `sha-<short>`).
+2. Komodo stack `tesn` on Odin uses `deploy/komodo/compose.yaml`; the
+   definition is kept in `4rn0d/HomeLab`. Data lives in `./data` of the stack.
+3. Remote access only through NetBird / netbird-traefik. Never public.
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Env | Default | |
+|---|---|---|
+| `TESN_DB_PATH` | `/data/tesn.db` (image) | SQLite file |
+| `TESN_MIGRATIONS_DIR` | `/app/drizzle` (image) | migrations folder |
+| `TESN_ADMIN_USERNAME` / `TESN_ADMIN_PASSWORD` | unset | create the first account on start (10+ char password) |
+| `TESN_COOKIE_SECURE` | auto (`X-Forwarded-Proto: https`) | force `true`/`false` for the session cookie |
+| `PORT` | `3000` | container port |

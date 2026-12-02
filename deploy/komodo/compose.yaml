@@ -1,0 +1,18 @@
+# Komodo stack "tesn" on Odin. Copy to 4rn0d/HomeLab (resources/ or the stack's
+# compose path) — the definition lives there, not in this repo.
+services:
+  tesn:
+    image: ghcr.io/4rn0d/tesn:latest
+    container_name: tesn
+    restart: unless-stopped
+    environment:
+      TZ: America/Toronto
+      # First account, created on start only while the DB has none. Set these
+      # in Komodo's stack environment (secret), not in Git.
+      TESN_ADMIN_USERNAME: ${TESN_ADMIN_USERNAME:-}
+      TESN_ADMIN_PASSWORD: ${TESN_ADMIN_PASSWORD:-}
+    ports:
+      # Host port: confirm free with `sudo ss -tlnp` on Odin (8410 is tesn-epg until P3).
+      - "${TESN_PORT:-8411}:3000"
+    volumes:
+      - ./data:/data
