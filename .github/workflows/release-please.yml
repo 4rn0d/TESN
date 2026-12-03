@@ -23,6 +23,12 @@ jobs:
     steps:
       - id: release
         uses: googleapis/release-please-action@v5
+        with:
+          # A PR opened with the built-in token comes from github-actions[bot]:
+          # GitHub holds its checks until a maintainer approves each run. With
+          # a personal token (repo secret RELEASE_PLEASE_TOKEN) the PR is yours
+          # and its checks run normally.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
 
   # Built here rather than on the tag push: tags created with GITHUB_TOKEN
   # don't trigger other workflows.

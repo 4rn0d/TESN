@@ -174,6 +174,11 @@ squash merging, default message "Pull request title". Settings → Actions →
 General → Workflow permissions: "Read and write" and "Allow GitHub Actions to
 create and approve pull requests" (release-please opens the release PR).
 
+**Release PR checks without approval:** add a fine-grained personal access token
+(this repo only; Contents and Pull requests: read and write) as the repo secret
+`RELEASE_PLEASE_TOKEN`. Without it the release PR comes from `github-actions[bot]`
+and GitHub waits for a maintainer to approve its checks on every update.
+
 ## Deploy
 
 1. Images in `ghcr.io/4rn0d/tesn`: `latest` / `X.Y.Z` / `X.Y` = releases,
