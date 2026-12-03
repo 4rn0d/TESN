@@ -1,7 +1,7 @@
 # TESN Control
 
 Config and planning for the TESN channels. Next.js + SQLite, built to GHCR by
-GitHub Actions and deployed as a Komodo stack on Odin. See the build plan for
+GitHub Actions and deployed as a docker containern. See the build plan for
 phases; done so far: **P0 · Foundations**, **P1 · Config**, **P2 · Planner + timeline**
 (offline gate passed; the week-long shadow on 199 needs P3's renderer).
 
