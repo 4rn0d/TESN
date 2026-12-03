@@ -8,6 +8,9 @@ services:
     restart: unless-stopped
     environment:
       TZ: America/Toronto
+      # User the app runs as (defaults 1000:1000).
+      # PUID: "1000"
+      # PGID: "1000"
       # First account, created on start only while the DB has none. Set these
       # in Komodo's stack environment (secret), not in Git.
       TESN_ADMIN_USERNAME: ${TESN_ADMIN_USERNAME:-}
@@ -16,8 +19,10 @@ services:
       # Host port: confirm free with `sudo ss -tlnp` on Odin (8410 is tesn-epg until P3).
       - "${TESN_PORT:-8411}:3000"
     volumes:
+      # Owned by PUID:PGID on start (the entrypoint chowns it), no manual step.
       - ./data:/data
       # ErsatzTV's Remote Streams library, so "Write remote stream" can add the
       # relay YAMLs. Set Settings → Remote streams folder to /remote_streams.
-      # The container runs as uid 1000 (node): it needs write access here.
+      # Never chowned (ErsatzTV shares it): PUID:PGID needs write access here,
+      # the logs say so on start if it doesn't have it.
       - /mnt/storage/media/esports/lolesports/remote_streams:/remote_streams

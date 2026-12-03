@@ -194,3 +194,4 @@ and GitHub waits for a maintainer to approve its checks on every update.
 | `TESN_ADMIN_USERNAME` / `TESN_ADMIN_PASSWORD` | unset | create the first account on start (10+ char password) |
 | `TESN_COOKIE_SECURE` | auto (`X-Forwarded-Proto: https`) | force `true`/`false` for the session cookie |
 | `PORT` | `3000` | container port |
+| `PUID` / `PGID` | `1000` / `1000` | user the app runs as; the entrypoint gives it `/data` on start, then drops root |

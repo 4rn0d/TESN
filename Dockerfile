@@ -27,11 +27,15 @@ ENV NODE_ENV=production \
     TESN_DB_PATH=/data/tesn.db \
     TESN_MIGRATIONS_DIR=/app/drizzle \
     TESN_VERSION=${TESN_VERSION}
-RUN mkdir -p /data && chown node:node /data
+RUN mkdir -p /data && chown node:node /data \
+ && command -v setpriv >/dev/null
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/drizzle ./drizzle
-USER node
+# Runs as root only long enough to chown /data, then drops to PUID:PGID
+# (default 1000:1000 = node). The app itself never runs as root.
+COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+ENTRYPOINT ["docker-entrypoint.sh"]
 VOLUME ["/data"]
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
