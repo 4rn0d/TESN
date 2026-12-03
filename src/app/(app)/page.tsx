@@ -10,7 +10,7 @@ import { carriedBy, feedEntries } from "./feeds";
 
 export default function Overview() {
   return (
-    <Page title="Overview" intro="What TESN Control knows about the network. Planning arrives in P2.">
+    <Page title="Overview" intro="What TESN Control knows about the network.">
       <Suspense fallback={<Loading />}>
         <Body />
       </Suspense>

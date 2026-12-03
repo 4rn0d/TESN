@@ -35,8 +35,8 @@ async function Body({ searchParams }: Pick<PageProps<"/settings">, "searchParams
       <Section title="Services" intro="Addresses as seen from where TESN Control runs.">
         {isLoopback(s.ersatztvUrl) && (
           <Notice tone="warn">
-            <Code>{s.ersatztvUrl}</Code> only works from inside the ErsatzTV container (that is where the old
-            scripts ran). TESN Control runs in its own container: use the LAN address of the ErsatzTV host.
+            <Code>{s.ersatztvUrl}</Code> points at this container itself, not ErsatzTV. Use an address ErsatzTV can be
+            reached at from here (its LAN address, or its service name on a shared Docker network).
           </Notice>
         )}
         <form action={saveSettings} className="flex flex-col gap-3">

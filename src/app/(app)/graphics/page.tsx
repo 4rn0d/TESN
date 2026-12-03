@@ -13,8 +13,8 @@ export default function GraphicsPage({ searchParams }: PageProps<"/graphics">) {
       intro={
         <>
           On-screen graphics turned on by the planner, e.g. the Post Game results bar. Element files are ErsatzTV
-          graphics elements under <Code>config/templates/graphics-elements/</Code>. Writing them is P4; this stores
-          what to turn on and with which variables.
+          graphics elements under <Code>config/templates/graphics-elements/</Code>. TESN Control doesn&apos;t write
+          those files yet; this stores what to turn on and with which variables.
         </>
       }
     >
@@ -69,7 +69,7 @@ function GraphicsForm({ preset }: { preset?: GraphicsConfig }) {
         name="elements"
         rows={3}
         defaultValue={preset?.elements.join("\n")}
-        hint={<>e.g. <Code>image/tesn_results_bar.yml</Code></>}
+        hint={<>e.g. <Code>image/results_bar.yml</Code></>}
       />
       <Grid cols={2}>
         <TextArea

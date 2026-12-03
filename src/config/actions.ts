@@ -378,7 +378,7 @@ export async function writeRemoteStream(f: FormData) {
   const file = path.join(/*turbopackIgnore: true*/ dir, `${title}.yml`);
   if (path.dirname(file) !== dir) return fail(`"${title}" can't be a file name`);
   const isDir = await fs.stat(/*turbopackIgnore: true*/ dir).then((s) => s.isDirectory(), () => false);
-  if (!isDir) return fail(`${dir} isn't a folder TESN Control can see: mount the Remote Streams folder into the container (see deploy/komodo/compose.yaml)`);
+  if (!isDir) return fail(`${dir} isn't a folder TESN Control can see: mount ErsatzTV's Remote Streams folder into the container (see docker-compose.yaml) and set its path under Settings`);
 
   const url = relayUrl(doc.settings, uuid);
   const content = remoteStreamYaml(url);
@@ -394,7 +394,7 @@ export async function writeRemoteStream(f: FormData) {
   try {
     await fs.writeFile(/*turbopackIgnore: true*/ file, content, "utf8");
   } catch (e) {
-    return fail(`Couldn't write ${file}: ${(e as Error).message} (the container runs as user node, uid 1000: it needs write access)`);
+    return fail(`Couldn't write ${file}: ${(e as Error).message} (the app runs as PUID:PGID, 1000:1000 by default: it needs write access to that folder)`);
   }
   // Renamed (new title): the old file of this feed would stay in the library.
   let removed = "";

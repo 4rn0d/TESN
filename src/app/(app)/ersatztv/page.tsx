@@ -19,7 +19,7 @@ export default function ErsatztvPage({ searchParams }: PageProps<"/ersatztv">) {
   return (
     <Page
       title="ErsatzTV"
-      intro="How ErsatzTV plays TESN Control's plan: the renderer each channel's playout runs, the guide for Jellyfin, and the jobs that keep it in step (live-end watch, resets after a plan change)."
+      intro="How ErsatzTV plays TESN Control's plan: the renderer each channel's playout runs, the guide for your media server, and the jobs that keep it in step (live-end watch, resets after a plan change)."
     >
       <Suspense fallback={<Loading />}>
         <Body searchParams={searchParams} />
@@ -53,7 +53,7 @@ async function Body({ searchParams }: Pick<PageProps<"/ersatztv">, "searchParams
 
       <Section
         title="Channels"
-        intro="A channel is driven by the renderer once its playout fetches a plan from here. Only those channels are ever reset by TESN Control; the others stay with the old scripts."
+        intro="A channel is driven by the renderer once its playout fetches a plan from here. Only those channels are ever reset by TESN Control; the others are left as they are."
       >
         <List empty="No channels configured.">
           {doc.channels.map((c) => {
@@ -64,7 +64,7 @@ async function Body({ searchParams }: Pick<PageProps<"/ersatztv">, "searchParams
                 key={c.number}
                 title={`${c.number} · ${c.name}`}
                 meta={r ? `last plan ${when(r.lastFetchAt)} · ${r.lastSteps} steps · version ${r.lastVersion}` : "has never fetched a plan"}
-                badges={live ? <Badge tone="ok">renderer</Badge> : <Badge>scripts / not set up</Badge>}
+                badges={live ? <Badge tone="ok">renderer</Badge> : <Badge>not set up</Badge>}
               >
                 <div className="flex flex-col gap-3">
                   {r && (
@@ -95,7 +95,7 @@ async function Body({ searchParams }: Pick<PageProps<"/ersatztv">, "searchParams
 
       <Section
         title="Set up the renderer"
-        intro="One generic script replays the plan; a two-line wrapper per channel tells it which channel it is. Start with the test channel 199, then 102, then 101."
+        intro="One generic script replays the plan; a two-line wrapper per channel tells it which channel it is. Trying it first on a spare test channel is the safest start."
       >
         <ol className="flex list-decimal flex-col gap-4 pl-5 text-sm">
           <li>
@@ -108,7 +108,7 @@ async function Body({ searchParams }: Pick<PageProps<"/ersatztv">, "searchParams
                 </a>
               </span>
             ))}
-            ) into the scripted-schedules scripts folder, next to <Code>tesn_vct_main.py</Code>.
+            ) into ErsatzTV&apos;s scripted-schedules scripts folder.
           </li>
           <li>
             Write <Code>/config/tesn/render.json</Code> in the ErsatzTV config folder (holds the service token: keep it there, not in Git):
@@ -121,12 +121,12 @@ async function Body({ searchParams }: Pick<PageProps<"/ersatztv">, "searchParams
             </Disclosure>
           </li>
           <li>
-            In ErsatzTV, create the channel (199 TESN Lab first) with a <b>Scripted</b> schedule whose script is{" "}
-            <Code>tesn_render_199</Code>, the same way <Code>tesn_vct_main</Code> is set up today. Add 199 under{" "}
+            Make sure the channel exists under{" "}
             <Link className="underline" href="/channels">
               Channels
             </Link>{" "}
-            here too (a copy of 102), so it has a plan.
+            here with the same number as in ErsatzTV, so it has a plan. In ErsatzTV, give that channel a <b>Scripted</b>{" "}
+            schedule whose script is <Code>tesn_render_&lt;number&gt;</Code>.
           </li>
           <li>
             Reset its playout. The log is <Code>/tmp/tesn_render.log</Code> in the ErsatzTV container (plan version per build), and
@@ -138,7 +138,7 @@ async function Body({ searchParams }: Pick<PageProps<"/ersatztv">, "searchParams
       <Section title="Guide (XMLTV)" intro="ErsatzTV's guide with TESN's live programmes rewritten: no “LIVE ·” prefix, match-ups, match list, live flag. Never scores.">
         <Facts
           items={[
-            ["Jellyfin guide URL", <Code key="u">{`${base}/xmltv.xml?token=…`}</Code>],
+            ["Guide URL", <Code key="u">{`${base}/xmltv.xml?token=…`}</Code>],
             ["Source", <Code key="s">{`${doc.settings.ersatztvUrl.replace(/\/$/, "")}/iptv/xmltv.xml`}</Code>],
           ]}
         />
@@ -146,7 +146,7 @@ async function Body({ searchParams }: Pick<PageProps<"/ersatztv">, "searchParams
           <pre className={pre}>{`${base}/xmltv.xml?token=${token}`}</pre>
         </Disclosure>
         <p className="mt-3 text-sm text-zinc-500">
-          Switch Jellyfin from <Code>tesn-epg</Code> (port 8410) to this URL once 101 and 102 run on the renderer.
+          Give this URL to your media server (Jellyfin, Plex, …) as its XMLTV guide once your channels run on the renderer.
         </p>
       </Section>
 
@@ -159,7 +159,7 @@ async function Body({ searchParams }: Pick<PageProps<"/ersatztv">, "searchParams
           </form>
         }
       >
-        <p className="text-sm text-zinc-500">A new token stops the old one at once: update render.json and Jellyfin right after.</p>
+        <p className="text-sm text-zinc-500">A new token stops the old one at once: update render.json and the guide URL in your media server right after.</p>
       </Section>
 
       <Section

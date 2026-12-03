@@ -44,8 +44,8 @@ async function Body({ searchParams }: Pick<PageProps<"/channels">, "searchParams
         <Disclosure title="Add a channel" open={doc.channels.length === 0}>
           <form action={addChannel} className="flex flex-col gap-3">
             <Grid cols={3}>
-              <Field label="Number" name="number" placeholder="199" hint="The ErsatzTV channel number" />
-              <Field label="Name" name="name" placeholder="TESN Lab" />
+              <Field label="Number" name="number" placeholder="100" hint="The ErsatzTV channel number" />
+              <Field label="Name" name="name" placeholder="My channel" />
               <Select label="Role" name="role" options={ROLE_OPTIONS} />
             </Grid>
             <div>

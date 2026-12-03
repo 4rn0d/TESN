@@ -8,7 +8,7 @@ export function FeedForm({
   action,
   hidden,
   feed,
-  relayPlaceholder = 'library_id:24 AND title:"VCT EMEA"',
+  relayPlaceholder = 'library_id:<remote streams library> AND title:"VCT EMEA"',
   noun = "broadcast",
 }: {
   action: Action;
@@ -61,10 +61,10 @@ export function FeedForm({
           name="suffix"
           required={false}
           defaultValue={feed?.suffix}
-          placeholder=" · Red Bull"
+          placeholder=" · Partner"
           hint="Added to the event title in the guide. Spaces count."
         />
-        <Field label="Language" name="language" defaultValue={feed?.language ?? "en"} hint="Only English goes live (rule 11)" />
+        <Field label="Language" name="language" defaultValue={feed?.language ?? "en"} hint="Only English feeds go live" />
       </Grid>
       <details className="text-sm">
         <summary className="cursor-pointer text-zinc-500">Advanced</summary>

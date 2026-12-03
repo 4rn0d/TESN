@@ -135,7 +135,7 @@ async function Body({ params, searchParams }: PageProps<"/events/[id]">) {
           </List>
           <List>
             <Disclosure title="Add an extra feed">
-              <FeedForm action={saveExtraFeed} hidden={{ event: id }} noun="feed" relayPlaceholder='library_id:24 AND title:"Red Bull Feed"' />
+              <FeedForm action={saveExtraFeed} hidden={{ event: id }} noun="feed" relayPlaceholder='library_id:<remote streams library> AND title:"Partner Feed"' />
             </Disclosure>
           </List>
         </div>
