@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/4rn0d/TESN/compare/v0.1.1...v0.2.0) (2026-12-03)
+
+
+### Features
+
+* add EPG and API Plan to the app ([cdd45fd](https://github.com/4rn0d/TESN/commit/cdd45fdf379d3b883ca001e9c2b331ca60724cb1))
+* added api key test before saving ([97b5e5f](https://github.com/4rn0d/TESN/commit/97b5e5f4a2735fc7e934bd3467831838d19b1a4e))
+
+
+### Bug Fixes
+
+* make instructions more generic for future use ([2235b98](https://github.com/4rn0d/TESN/commit/2235b984ead2e2bb3eab663f9696d53c352c058f))
+
 ## [0.1.1](https://github.com/4rn0d/TESN/compare/v0.1.0...v0.1.1) (2026-12-03)
 
 
