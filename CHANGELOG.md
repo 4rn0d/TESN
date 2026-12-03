@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.1.0 (2026-12-03)
+
+
+### Features
+
+* starting config ([dcdf738](https://github.com/4rn0d/TESN/commit/dcdf738ef5b80c9bb09fd7b42a1cddf2a226ccfe))
+
+
+### Bug Fixes
+
+* default version to 0.1.0 ([2af9977](https://github.com/4rn0d/TESN/commit/2af99771195e9e9a2da7a5b4b1993cab99490687))
