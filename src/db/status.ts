@@ -1,4 +1,4 @@
-import { getDb, dbPath } from "./index";
+import { getDb, getDbPath } from "./index";
 
 export type DbStatus =
   | { ok: true; path: string; migrations: number; lastMigrationAt: string | null }
@@ -13,11 +13,11 @@ export function getDbStatus(): DbStatus {
       .get() as { n: number; last: number | null };
     return {
       ok: true,
-      path: dbPath,
+      path: getDbPath(),
       migrations: row.n,
       lastMigrationAt: row.last ? new Date(Number(row.last)).toISOString() : null,
     };
   } catch (err) {
-    return { ok: false, path: dbPath, error: err instanceof Error ? err.message : String(err) };
+    return { ok: false, path: getDbPath(), error: err instanceof Error ? err.message : String(err) };
   }
 }

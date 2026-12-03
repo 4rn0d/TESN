@@ -1,0 +1,322 @@
+[
+ {
+  "id": 3179,
+  "title": "VCT 2027: America Kickoff - North America Qualifier Playoffs",
+  "status": "ongoing",
+  "regionCode": "us",
+  "dates": "Nov 20â€”Dec 6",
+  "url": "https://www.vlr.gg/event/3179/vct-2027-america-kickoff-north-america-qualifier-playoffs"
+ },
+ {
+  "id": 3183,
+  "title": "VCT 2027: America Kickoff - Brazil Qualifier Playoffs",
+  "status": "ongoing",
+  "regionCode": "br",
+  "dates": "Nov 20â€”Dec 6",
+  "url": "https://www.vlr.gg/event/3183/vct-2027-america-kickoff-brazil-qualifier-playoffs"
+ },
+ {
+  "id": 3185,
+  "title": "VCT 2027: America Kickoff - LATAM South Qualifier Playoffs",
+  "status": "ongoing",
+  "regionCode": "un",
+  "dates": "Nov 21â€”Dec 6",
+  "url": "https://www.vlr.gg/event/3185/vct-2027-america-kickoff-latam-south-qualifier-playoffs"
+ },
+ {
+  "id": 3184,
+  "title": "VCT 2027: America Kickoff - LATAM North Qualifier Playoffs",
+  "status": "ongoing",
+  "regionCode": "un",
+  "dates": "Nov 20â€”Dec 6",
+  "url": "https://www.vlr.gg/event/3184/vct-2027-america-kickoff-latam-north-qualifier-playoffs"
+ },
+ {
+  "id": 3233,
+  "title": "VCT 2027: EMEA Kickoff - Europe Qualifier Playoffs",
+  "status": "ongoing",
+  "regionCode": "eu",
+  "dates": "Nov 25â€”Dec 5",
+  "url": "https://www.vlr.gg/event/3233/vct-2027-emea-kickoff-europe-qualifier-playoffs"
+ },
+ {
+  "id": 3177,
+  "title": "VCT 2027: EMEA Kickoff - TÃ¼rkiye Qualifier",
+  "status": "ongoing",
+  "regionCode": "tr",
+  "dates": "Nov 10â€”Dec 6",
+  "url": "https://www.vlr.gg/event/3177/vct-2027-emea-kickoff-t-rkiye-qualifier"
+ },
+ {
+  "id": 3167,
+  "title": "VCT 2027: EMEA Kickoff - MENA Qualifier",
+  "status": "ongoing",
+  "regionCode": "un",
+  "dates": "Nov 9â€”Dec 6",
+  "url": "https://www.vlr.gg/event/3167/vct-2027-emea-kickoff-mena-qualifier"
+ },
+ {
+  "id": 3245,
+  "title": "TaÃ§a das Minas #20",
+  "status": "ongoing",
+  "regionCode": "br",
+  "dates": "Nov 30â€”Dec 2",
+  "url": "https://www.vlr.gg/event/3245/ta-a-das-minas-20"
+ },
+ {
+  "id": 3211,
+  "title": "VCT 2027: Pacific Kickoff - Korea Qualifier",
+  "status": "ongoing",
+  "regionCode": "kr",
+  "dates": "Nov 24â€”Dec 6",
+  "url": "https://www.vlr.gg/event/3211/vct-2027-pacific-kickoff-korea-qualifier"
+ },
+ {
+  "id": 3210,
+  "title": "VCT 2027: Pacific Kickoff - Japan Qualifier",
+  "status": "ongoing",
+  "regionCode": "jp",
+  "dates": "Nov 21â€”Dec 12",
+  "url": "https://www.vlr.gg/event/3210/vct-2027-pacific-kickoff-japan-qualifier"
+ },
+ {
+  "id": 3219,
+  "title": "China National Tournament Season 7: Finals",
+  "status": "ongoing",
+  "regionCode": "cn",
+  "dates": "Nov 30â€”Dec 20",
+  "url": "https://www.vlr.gg/event/3219/china-national-tournament-season-7-finals"
+ },
+ {
+  "id": 3209,
+  "title": "VCT 2027: Pacific Kickoff - Thailand Qualifier 2",
+  "status": "ongoing",
+  "regionCode": "th",
+  "dates": "Dec 1â€”5",
+  "url": "https://www.vlr.gg/event/3209/vct-2027-pacific-kickoff-thailand-qualifier-2"
+ },
+ {
+  "id": 3130,
+  "title": "Spike Series 2026: Convergence EMEA - IBIT",
+  "status": "ongoing",
+  "regionCode": "es",
+  "dates": "Oct 22â€”Dec 13",
+  "url": "https://www.vlr.gg/event/3130/spike-series-2026-convergence-emea-ibit"
+ },
+ {
+  "id": 3132,
+  "title": "Spike Series 2026: Convergence EMEA - TÃ¼rkiye",
+  "status": "ongoing",
+  "regionCode": "tr",
+  "dates": "Oct 19â€”Dec 18",
+  "url": "https://www.vlr.gg/event/3132/spike-series-2026-convergence-emea-t-rkiye"
+ },
+ {
+  "id": 3124,
+  "title": "Spike Series 2026: Convergence EMEA - DACH",
+  "status": "ongoing",
+  "regionCode": "de",
+  "dates": "Oct 18â€”Dec 13",
+  "url": "https://www.vlr.gg/event/3124/spike-series-2026-convergence-emea-dach"
+ },
+ {
+  "id": 3126,
+  "title": "Spike Series 2026: Convergence EMEA - France",
+  "status": "ongoing",
+  "regionCode": "fr",
+  "dates": "Oct 18â€”Dec 18",
+  "url": "https://www.vlr.gg/event/3126/spike-series-2026-convergence-emea-france"
+ },
+ {
+  "id": 3154,
+  "title": "EVC 2026: Elite UK League",
+  "status": "ongoing",
+  "regionCode": "gb",
+  "dates": "Oct 12â€”Dec 19",
+  "url": "https://www.vlr.gg/event/3154/evc-2026-elite-uk-league"
+ },
+ {
+  "id": 3208,
+  "title": "VCT 2027: Pacific Kickoff - Southeast Asia Qualifier 2",
+  "status": "ongoing",
+  "regionCode": "un",
+  "dates": "Nov 30â€”Dec 5",
+  "url": "https://www.vlr.gg/event/3208/vct-2027-pacific-kickoff-southeast-asia-qualifier-2"
+ },
+ {
+  "id": 3204,
+  "title": "VCT 2027: Pacific Kickoff - Indonesia Qualifier",
+  "status": "ongoing",
+  "regionCode": "id",
+  "dates": "Dec 1â€”5",
+  "url": "https://www.vlr.gg/event/3204/vct-2027-pacific-kickoff-indonesia-qualifier"
+ },
+ {
+  "id": 3128,
+  "title": "Kaizen Valorant Championship Season 1: Division 1",
+  "status": "ongoing",
+  "regionCode": "dz",
+  "dates": "Sep 12â€”Dec 24",
+  "url": "https://www.vlr.gg/event/3128/kaizen-valorant-championship-season-1-division-1"
+ },
+ {
+  "id": 3122,
+  "title": "Project Blender 2026",
+  "status": "ongoing",
+  "regionCode": "fr",
+  "dates": "Oct 3â€”Dec 20",
+  "url": "https://www.vlr.gg/event/3122/project-blender-2026"
+ },
+ {
+  "id": 3247,
+  "title": "TESFED Turkish Cup 2026",
+  "status": "upcoming",
+  "regionCode": "tr",
+  "dates": "Dec 5â€”27",
+  "url": "https://www.vlr.gg/event/3247/tesfed-turkish-cup-2026"
+ },
+ {
+  "id": 3251,
+  "title": "Valorant Radiant International Invitational 2026",
+  "status": "upcoming",
+  "regionCode": "cn",
+  "dates": "Dec 5â€”12",
+  "url": "https://www.vlr.gg/event/3251/valorant-radiant-international-invitational-2026"
+ },
+ {
+  "id": 3207,
+  "title": "VCT 2027: Pacific Kickoff - SEA Qualifier Playoffs",
+  "status": "upcoming",
+  "regionCode": "un",
+  "dates": "Dec 7â€”13",
+  "url": "https://www.vlr.gg/event/3207/vct-2027-pacific-kickoff-sea-qualifier-playoffs"
+ },
+ {
+  "id": 3121,
+  "title": "Red Bull Home Ground 2026",
+  "status": "upcoming",
+  "regionCode": "us",
+  "dates": "Dec 10â€”14",
+  "url": "https://www.vlr.gg/event/3121/red-bull-home-ground-2026"
+ },
+ {
+  "id": 3243,
+  "title": "Colors Cup 2026",
+  "status": "upcoming",
+  "regionCode": "de",
+  "dates": "Dec 11â€”12",
+  "url": "https://www.vlr.gg/event/3243/colors-cup-2026"
+ },
+ {
+  "id": 3188,
+  "title": "VCT 2027: America Kickoff - LATAM Final",
+  "status": "upcoming",
+  "regionCode": "un",
+  "dates": null,
+  "url": "https://www.vlr.gg/event/3188/vct-2027-america-kickoff-latam-final"
+ },
+ {
+  "id": 3236,
+  "title": "VCT 2027: Pacific Kickoff - Last Chance",
+  "status": "upcoming",
+  "regionCode": "un",
+  "dates": "Dec 17â€”20",
+  "url": "https://www.vlr.gg/event/3236/vct-2027-pacific-kickoff-last-chance"
+ },
+ {
+  "id": 3180,
+  "title": "VCT 2027: America Kickoff - Last Chance Qualifier",
+  "status": "upcoming",
+  "regionCode": "br",
+  "dates": "Dec 17â€”18",
+  "url": "https://www.vlr.gg/event/3180/vct-2027-america-kickoff-last-chance-qualifier"
+ },
+ {
+  "id": 3182,
+  "title": "VCT 2027: China Kickoff",
+  "status": "upcoming",
+  "regionCode": "cn",
+  "dates": "Jan 1â€”Feb 27",
+  "url": "https://www.vlr.gg/event/3182/vct-2027-china-kickoff"
+ },
+ {
+  "id": 3176,
+  "title": "VCT 2027: EMEA Kickoff",
+  "status": "upcoming",
+  "regionCode": "un",
+  "dates": "Jan 2â€”Feb 26",
+  "url": "https://www.vlr.gg/event/3176/vct-2027-emea-kickoff"
+ },
+ {
+  "id": 3178,
+  "title": "VCT 2027: Americas Kickoff",
+  "status": "upcoming",
+  "regionCode": "br",
+  "dates": "Jan 3â€”Feb 26",
+  "url": "https://www.vlr.gg/event/3178/vct-2027-americas-kickoff"
+ },
+ {
+  "id": 3249,
+  "title": "RIVALS LEAGUE 2026: Season 2",
+  "status": "upcoming",
+  "regionCode": "se",
+  "dates": "Jan 9â€”10",
+  "url": "https://www.vlr.gg/event/3249/rivals-league-2026-season-2"
+ },
+ {
+  "id": 3181,
+  "title": "VCT 2027: Pacific Kickoff",
+  "status": "upcoming",
+  "regionCode": "th",
+  "dates": "Jan 11â€”31",
+  "url": "https://www.vlr.gg/event/3181/vct-2027-pacific-kickoff"
+ },
+ {
+  "id": 3161,
+  "title": "Valorant Masters Seoul 2027",
+  "status": "upcoming",
+  "regionCode": "kr",
+  "dates": "Feb 19â€”Mar 7",
+  "url": "https://www.vlr.gg/event/3161/valorant-masters-seoul-2027"
+ },
+ {
+  "id": 3192,
+  "title": "VCT 2027: Pacific Cups 1",
+  "status": "upcoming",
+  "regionCode": "ph",
+  "dates": "May 6â€”23",
+  "url": "https://www.vlr.gg/event/3192/vct-2027-pacific-cups-1"
+ },
+ {
+  "id": 3162,
+  "title": "Valorant Masters Valencia 2027",
+  "status": "upcoming",
+  "regionCode": "es",
+  "dates": "Jun 5â€”20",
+  "url": "https://www.vlr.gg/event/3162/valorant-masters-valencia-2027"
+ },
+ {
+  "id": 3193,
+  "title": "VCT 2027: Pacific Cups 2",
+  "status": "upcoming",
+  "regionCode": "jp",
+  "dates": "Aug 11â€”29",
+  "url": "https://www.vlr.gg/event/3193/vct-2027-pacific-cups-2"
+ },
+ {
+  "id": 3163,
+  "title": "Valorant Champions 2027",
+  "status": "upcoming",
+  "regionCode": "us",
+  "dates": "Sep 15â€”Oct 10",
+  "url": "https://www.vlr.gg/event/3163/valorant-champions-2027"
+ },
+ {
+  "id": 3008,
+  "title": "Esports Nations Cup 2027",
+  "status": "upcoming",
+  "regionCode": "sa",
+  "dates": null,
+  "url": "https://www.vlr.gg/event/3008/esports-nations-cup-2027"
+ }
+]

@@ -1,0 +1,286 @@
+import { z } from "zod";
+import { DEFAULT_CLASSIFICATION, DEFAULT_REGIONS } from "./defaults";
+
+// The config document: what YAML export/import carries, and what every editor
+// validates against. Field names are the app's; tools/check_config.py maps
+// them back to the old scripts' constants.
+
+const key = z
+  .string()
+  .trim()
+  .regex(/^[A-Z][A-Z0-9_]*$/, "Use UPPER_SNAKE_CASE (e.g. LIVE_EMEA)");
+const hour = z.number().int().min(0).max(30); // 23 -> 30 = overnight until 06:00
+const minutes = z.number().int().min(0).max(24 * 60);
+const optionalText = z
+  .string()
+  .trim()
+  .nullable()
+  .transform((v) => (v ? v : null));
+/** A JavaScript regular expression, matched case-insensitively against vlr event titles. */
+const pattern = z
+  .string()
+  .trim()
+  .min(1)
+  .refine(
+    (p) => {
+      try {
+        new RegExp(p, "i");
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: "Not a valid regular expression" },
+  );
+const tier = z.number().int().min(1).max(5);
+const regionKey = z
+  .string()
+  .trim()
+  .regex(/^[a-z][a-z0-9_]*$/, "Use lowercase letters, digits and _ (e.g. emea)");
+
+export const POOL_ORDERS = ["shuffle", "chronological"] as const;
+export const POOL_KINDS = ["search", "collection"] as const;
+export const CHANNEL_ROLES = ["vct", "main_event"] as const;
+export const GRAPHICS_WHEN = ["postgame", "live", "always"] as const;
+
+export const settingsSchema = z.object({
+  vlrApiUrl: z.url(),
+  ersatztvUrl: z.url(),
+  ersatztvApiKeyPath: z.string().trim().min(1),
+  dispatcharrUrl: z.union([z.url(), z.literal("")]).refine((v) => !v.startsWith("https://"), {
+    message: "Dispatcharr must be plain http:// (https relays fail in ErsatzTV)",
+  }),
+  /** Folder of ErsatzTV's Remote Streams library, as seen on its host (relay set-up helper only). */
+  remoteStreamsDir: z.string().trim().default(""),
+  timezone: z.string().refine(
+    (tz) => {
+      try {
+        new Intl.DateTimeFormat("en", { timeZone: tz });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: "Unknown time zone (e.g. America/Toronto)" },
+  ),
+});
+
+export const timingSchema = z.object({
+  preshowMinutes: minutes,
+  boMinutes: z.record(z.string().regex(/^\d+$/, "Best-of must be a number"), minutes),
+  overrunBufferMinutes: minutes,
+  recapMinutes: minutes,
+});
+
+export const liveWatchSchema = z.object({
+  offlineChecks: z.number().int().min(1).max(20),
+  minLiveMinutes: minutes,
+});
+
+export const feedSchema = z.object({
+  /** Internal name ErsatzTV declares the relay under (generated, e.g. LIVE_EMEA). */
+  liveKey: key,
+  suffix: z.string(),
+  channels: z.array(z.string().trim().min(1)).min(1, "List at least one official channel"),
+  twitch: optionalText,
+  language: z.string().trim().min(2).default("en"),
+  /** ErsatzTV search that finds this broadcast's relay (remote stream), e.g. library_id:24 AND title:"VCT EMEA". */
+  relaySearch: optionalText.default(null),
+  dispatcharrUuid: optionalText,
+  remoteStreamYaml: optionalText,
+});
+
+// ---- events: discovered from vlrggapi, classified by rules ---------------------
+
+/** Ordered: the first rule whose pattern matches the vlr title gives the tier. */
+export const tierRuleSchema = z.object({ pattern, tier });
+
+export const classificationSchema = z.object({
+  /** Events whose title doesn't match are never considered (Spike Series, EVC…). */
+  include: pattern,
+  /** Tiers 1..minLiveTier go live (plan §5 rule 5: T4 and up). */
+  minLiveTier: tier,
+  tierRules: z.array(tierRuleSchema),
+});
+
+/** Ordered: the first region whose pattern matches the title. Lower rank = more important. */
+export const regionSchema = z.object({
+  key: regionKey,
+  name: z.string().trim().min(1),
+  rank: z.number().int().min(0),
+  pattern,
+  /** Official broadcasts every event of this region can air on, in matching order. */
+  broadcasts: z.array(feedSchema),
+});
+
+/** Manual corrections for one vlr event. Everything else is automatic. */
+export const eventOverrideSchema = z.object({
+  vlrEventId: z.number().int().positive(),
+  ignore: z.boolean(),
+  title: optionalText,
+  tier: tier.nullable(),
+  region: regionKey.nullable(),
+  /** Extra feeds for this event only (after the region's broadcasts), e.g. a Red Bull co-broadcast. */
+  extraFeeds: z.array(feedSchema),
+});
+
+export const poolSchema = z.object({
+  key,
+  kind: z.enum(POOL_KINDS),
+  query: z.string().trim().min(1),
+  order: z.enum(POOL_ORDERS),
+});
+
+export const daypartSchema = z
+  .object({
+    start: hour,
+    end: hour,
+    label: z.string().trim().min(1),
+    pool: key,
+    fallback: key,
+  })
+  .refine((d) => d.end > d.start, { message: "End hour must be after the start hour" });
+
+export const anchoredShowSchema = z.object({
+  pool: key,
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM"),
+  slidesAfterLive: z.boolean(),
+});
+
+export const channelSchema = z.object({
+  number: z.string().trim().regex(/^\d+$/, "Channel number must be digits"),
+  name: z.string().trim().min(1),
+  role: z.enum(CHANNEL_ROLES),
+  liveKeys: z.array(key),
+  pools: z.array(poolSchema),
+  dayparts: z.array(daypartSchema),
+  anchoredShows: z.array(anchoredShowSchema),
+});
+
+export const graphicsSchema = z.object({
+  name: z.string().trim().min(1),
+  when: z.enum(GRAPHICS_WHEN),
+  elements: z.array(z.string().trim().min(1)),
+  variables: z.record(z.string(), z.string()),
+  options: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
+});
+
+/**
+ * Import convenience: a file may leave out the classification rules, and list
+ * a standard region by key only ({key: americas, broadcasts: [...]}); the
+ * defaults fill the rest. Exports always write everything out.
+ */
+function fillDefaults(input: unknown): unknown {
+  if (!input || typeof input !== "object") return input;
+  const doc = { ...(input as Record<string, unknown>) };
+  doc.classification ??= DEFAULT_CLASSIFICATION;
+  doc.eventOverrides ??= [];
+  doc.graphics ??= [];
+  if (!Array.isArray(doc.regions)) doc.regions = DEFAULT_REGIONS;
+  else
+    doc.regions = doc.regions.map((r: unknown) => {
+      const key = r && typeof r === "object" ? (r as { key?: unknown }).key : undefined;
+      const base = DEFAULT_REGIONS.find((d) => d.key === key);
+      return base ? { ...base, ...(r as object) } : r;
+    });
+  return doc;
+}
+
+export const configSchema = z.preprocess(fillDefaults, z
+  .object({
+    version: z.literal(2, { message: "This file is from an older TESN Control (version 1); re-create it from the scripts or the sample" }),
+    settings: settingsSchema,
+    timing: timingSchema,
+    liveWatch: liveWatchSchema,
+    classification: classificationSchema,
+    regions: z.array(regionSchema),
+    eventOverrides: z.array(eventOverrideSchema),
+    channels: z.array(channelSchema),
+    graphics: z.array(graphicsSchema),
+  })
+  .superRefine((doc, ctx) => {
+    const issue = (path: (string | number)[], message: string) =>
+      ctx.addIssue({ code: "custom", path, message });
+    const dup = <T>(items: T[], f: (t: T) => string) => {
+      const seen = new Set<string>();
+      return items.map(f).filter((k) => (seen.has(k) ? true : (seen.add(k), false)));
+    };
+
+    for (const k of dup(doc.regions, (r) => r.key)) issue(["regions"], `region ${k} is defined twice`);
+    const regionKeys = new Set(doc.regions.map((r) => r.key));
+    for (const id of dup(doc.eventOverrides, (o) => String(o.vlrEventId)))
+      issue(["eventOverrides"], `vlr event ${id} has two override entries`);
+    doc.eventOverrides.forEach((o, i) => {
+      if (o.region && !regionKeys.has(o.region))
+        issue(["eventOverrides", i], `event ${o.vlrEventId}: unknown region ${o.region}`);
+    });
+    const feedKeys = allFeeds(doc).map((f) => f.liveKey);
+    for (const k of dup(feedKeys, (k) => k)) issue(["regions"], `live key ${k} is used by two feeds`);
+    for (const n of dup(doc.channels, (c) => c.number)) issue(["channels"], `channel ${n} is listed twice`);
+    for (const n of dup(doc.graphics, (g) => g.name)) issue(["graphics"], `graphics preset "${n}" is listed twice`);
+
+    const feedsByKey = new Map(allFeeds(doc).map((f) => [f.liveKey, f]));
+    doc.channels.forEach((c, ci) => {
+      for (const k of c.liveKeys) {
+        const f = feedsByKey.get(k);
+        if (!f) issue(["channels", ci, "liveKeys"], `channel ${c.number}: no feed has live key ${k}`);
+        // the planner declares the relay under the live key: it needs the search
+        else if (!f.relaySearch)
+          issue(["channels", ci, "liveKeys"], `channel ${c.number} carries ${k}, which has no relay search yet: set it on the broadcast first`);
+      }
+      for (const p of c.pools)
+        if (feedsByKey.has(p.key))
+          issue(["channels", ci, "pools"], `channel ${c.number}: pool ${p.key} has the name of a live feed; rename the pool`);
+      for (const k of dup(c.pools, (p) => p.key))
+        issue(["channels", ci, "pools"], `channel ${c.number}: pool ${k} is defined twice`);
+      const pools = new Set(c.pools.map((p) => p.key));
+      c.dayparts.forEach((d, di) => {
+        for (const p of [d.pool, d.fallback])
+          if (!pools.has(p))
+            issue(["channels", ci, "dayparts", di], `channel ${c.number}: daypart "${d.label}" uses unknown pool ${p}`);
+      });
+      const sorted = [...c.dayparts].sort((a, b) => a.start - b.start);
+      sorted.slice(1).forEach((d, i) => {
+        const prev = sorted[i];
+        if (d.start < prev.end)
+          issue(
+            ["channels", ci, "dayparts"],
+            `channel ${c.number}: dayparts "${prev.label}" (${prev.start}–${prev.end}) and "${d.label}" (${d.start}–${d.end}) overlap`,
+          );
+      });
+      c.anchoredShows.forEach((a, ai) => {
+        if (!pools.has(a.pool))
+          issue(["channels", ci, "anchoredShows", ai], `channel ${c.number}: anchored show uses unknown pool ${a.pool}`);
+      });
+    });
+    if (doc.channels.filter((c) => c.role === "vct").length > 1)
+      issue(["channels"], "Only one channel can have the VCT role");
+  }));
+
+/** Every feed in the config: regional broadcasts, then per-event extra feeds. */
+export function allFeeds(doc: Pick<ConfigDoc, "regions" | "eventOverrides">): FeedConfig[] {
+  return [...doc.regions.flatMap((r) => r.broadcasts), ...doc.eventOverrides.flatMap((o) => o.extraFeeds)];
+}
+
+export type ConfigDoc = z.infer<typeof configSchema>;
+export type Settings = z.infer<typeof settingsSchema>;
+export type Timing = z.infer<typeof timingSchema>;
+export type LiveWatch = z.infer<typeof liveWatchSchema>;
+export type Classification = z.infer<typeof classificationSchema>;
+export type TierRule = z.infer<typeof tierRuleSchema>;
+export type RegionConfig = z.infer<typeof regionSchema>;
+export type EventOverride = z.infer<typeof eventOverrideSchema>;
+export type FeedConfig = z.infer<typeof feedSchema>;
+export type ChannelConfig = z.infer<typeof channelSchema>;
+export type PoolConfig = z.infer<typeof poolSchema>;
+export type DaypartConfig = z.infer<typeof daypartSchema>;
+export type AnchoredShowConfig = z.infer<typeof anchoredShowSchema>;
+export type GraphicsConfig = z.infer<typeof graphicsSchema>;
+
+/** Readable one-line-per-problem summary of a zod error. */
+export function describeIssues(error: z.ZodError): string[] {
+  return error.issues.map((i) => {
+    const path = i.path.join(".");
+    return path && i.code !== "custom" ? `${path}: ${i.message}` : i.message;
+  });
+}

@@ -1,22 +1,92 @@
 # TESN Control
 
-Config and planning for the TESN channels (101, 102, 199). Next.js + SQLite,
-built to GHCR by GitHub Actions and deployed as a Komodo stack on Odin. See the
-build plan for phases; this is **P0 · Foundations**.
+Config and planning for the TESN channels. Next.js + SQLite, built to GHCR by
+GitHub Actions and deployed as a Komodo stack on Odin. See the build plan for
+phases; done so far: **P0 · Foundations**, **P1 · Config**.
 
 ## Local
 
 ```sh
 npm install
 npm run dev            # http://localhost:3000 — migrations run on start
+npm test               # config round-trip and validation tests
 ```
 
 On first visit with an empty database you are sent to `/setup` to create the
-admin account.
+admin account. To start from the VCT setup, import `config/sample.yaml` under
+**Import / export**.
 
 - `GET /api/health` → version and database status (503 if the DB is unusable). Public.
 - Schema lives in `src/db/schema.ts`. After changing it: `npm run db:generate`
   and commit the new file in `drizzle/`. It is applied on the next start.
+  **Never edit a migration that has been applied anywhere**; always add a new one.
+
+## Config
+
+Everything the old scripts kept as constants lives in SQLite and is edited in
+the UI: services and timing (**Settings**), classification rules (**Rules**),
+regions and their official broadcasts (**Regions & broadcasts**), channels with
+their content pools, day grid and anchored shows (**Channels**), and on-screen
+graphics presets (**Graphics**).
+
+Every change validates the whole config (unknown pools, overlapping dayparts,
+duplicate live keys, carrying a broadcast that has no relay search yet,
+invalid regexes, `https://` Dispatcharr…) and is refused as a whole if anything is
+wrong. The shape is defined once, in `src/config/schema.ts`; defaults in
+`src/config/defaults.ts`.
+
+### Events are discovered, not entered
+
+1. **Discover:** `GET /v2/events?q=upcoming` and `?q=live` on vlrggapi, cached in
+   the `vlr_event` table and refreshed when older than 10 minutes (or with the
+   button on **Events**). `q=live` only marks events live; its short titles are ignored.
+2. **Classify** (`src/events/classify.ts`, pure): a scope pattern keeps VCT events
+   only; ordered tier rules on the title give T1–T5; ordered region patterns give
+   the region and its rank. Events from T1 down to the live cut-off (T4) go live
+   when their region has an official broadcast.
+3. **Feeds come from the region:** a match airs on the first broadcast listing one
+   of its streams, so regional qualifiers in other languages never air.
+   Each broadcast holds its **ErsatzTV relay search** (the search that finds its
+   Dispatcharr remote stream); channels just tick the broadcasts they may air.
+   The live key is an internal name for that relay, generated when left empty
+   (`LIVE_EMEA`, `LIVE_PACIFIC_2`, `LIVE_REDBULL` from a suffix).
+   Under each saved broadcast, **Set up its relay** walks through a new remote
+   stream: create the Dispatcharr channel, paste its UUID, then **Check relay and
+   write remote stream** checks that the relay answers, writes the YAML
+   (`url: http://…/proxy/ts/stream/<uuid>`, `is_live: true`) into the
+   **Remote streams folder** (Settings; mounted into the container, see
+   `deploy/komodo/compose.yaml`) and saves the UUID, file and relay search on
+   the feed. Then scan the Remote Streams library in ErsatzTV.
+4. **Overrides** (`eventOverrides`, per vlr event id) are the only manual part:
+   ignore, force tier/region, block title, extra feeds (e.g. a Red Bull feed).
+
+`npm run config:events -- [--offline] [file]` prints the classified list as JSON.
+`src/events/classify.test.ts` checks the rules against the real 2026-12-02 list.
+
+- **Export / import:** the whole config as one YAML (or JSON) file, from the
+  UI or `npm run config:export -- [--json] [file]` / `npm run config:import -- <file>`.
+  Import replaces everything. Accounts and the ErsatzTV API key are never exported.
+- `config/sample.yaml`: the VCT setup with placeholder hostnames.
+
+### Importing the old scripts (P1 gate)
+
+Copy the scripts from Odin into `ref/scripts/` (gitignored: they hold LAN
+addresses), then:
+
+```sh
+npm run gate:p1
+```
+
+This converts the scripts' constants to a config file
+(`tools/scripts_to_config.py`: each script event's first feed becomes its
+region's broadcast, the rest an override), imports it, exports it again,
+classifies the live vlrggapi event list, and rebuilds every constant from the
+export plus the classified events (`tools/check_config.py`), comparing each with
+the scripts' real values. Tier and region are not imported: the rules must find
+them. Extra events the app carries are listed as INFO. Needs vlrggapi
+reachable; uses `TESN_DB_PATH`, so point it at a scratch database.
+Not imported on purpose: the vlrggapi details-cache tuning and log/EPG file
+paths (the app replaces those mechanisms in P2–P3).
 
 ## Sign-in
 

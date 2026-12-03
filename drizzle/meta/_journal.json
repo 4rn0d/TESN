@@ -8,6 +8,34 @@
       "when": 1796245923314,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796248269851,
+      "tag": "0001_config",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796253177682,
+      "tag": "0002_drop_manual_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796253188010,
+      "tag": "0003_discovered_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796258592114,
+      "tag": "0004_broadcast_relay_search",
+      "breakpoints": true
     }
   ]
 }
