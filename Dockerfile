@@ -1,6 +1,11 @@
 # syntax=docker/dockerfile:1
-# glibc (bookworm) base so better-sqlite3 uses its prebuilt binary.
+# glibc (bookworm) base so better-sqlite3 can use a prebuilt binary. When none
+# matches the image's Node version it compiles from source: the build tools are
+# installed in this stage only, the final image just gets the compiled module.
 FROM node:24-bookworm-slim AS deps
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 make g++ \
+ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
