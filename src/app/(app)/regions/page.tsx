@@ -1,24 +1,20 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/dal";
-import { deleteBroadcast, deleteRegion, moveBroadcast, moveRegion, saveBroadcast, saveRegion } from "@/config/actions";
-import { allFeeds, type RegionConfig } from "@/config/schema";
+import { moveRegion, saveRegion } from "@/config/actions";
 import { loadConfig } from "@/config/store";
 import { resolveEvents } from "@/events/resolve";
-import { Code, Field, Flash, Grid, Hidden, Loading, Notice, Page, Section, Submit } from "../../ui";
-import { FeedForm, MoveButtons } from "../feed-form";
-import { RelayHelp } from "../relay-help";
+import { Badge, Disclosure, Flash, List, Loading, Page, Section } from "../../ui";
+import { FeedRow } from "../feed-row";
+import { carriedBy, feedEntries } from "../feeds";
+import { MoveButtons } from "../feed-form";
+import { RegionForm } from "./region-form";
 
-export default function RegionsPage({ searchParams }: PageProps<"/regions">) {
+export default function BroadcastsPage({ searchParams }: PageProps<"/regions">) {
   return (
     <Page
-      title="Regions & broadcasts"
-      intro={
-        <>
-          Regions are matched top to bottom against the event title. Each has a rank (lower = more important when blocks overlap) and its official broadcasts. Every event
-          in a region can air on them; a match airs on the first broadcast that lists one of its streams, so a regional
-          qualifier in another language (e.g. on <Code>valorant_br</Code>) never goes live.
-        </>
-      }
+      title="Broadcasts"
+      intro="The official broadcasts of each region, and the extra feeds of single events. Open one to edit it or set up its relay."
     >
       <Suspense fallback={<Loading />}>
         <Body searchParams={searchParams} />
@@ -32,107 +28,109 @@ async function Body({ searchParams }: Pick<PageProps<"/regions">, "searchParams"
   const { saved, error } = await searchParams;
   const doc = loadConfig();
   const { events } = await resolveEvents();
-  const carriedBy = (key: string) => doc.channels.filter((c) => c.liveKeys.includes(key)).map((c) => c.number);
+  const entries = feedEntries(doc);
+  const extra = entries.filter((e) => e.owner.kind === "event");
+  const numbers = (key: string) => carriedBy(doc, key).map((c) => c.number);
 
   return (
     <>
       <Flash saved={saved} error={error} />
-      {doc.regions.map((r, i) => {
-        const waiting = events.filter((e) => e.region === r.key && e.included && e.feeds.length === 0 && e.tier && e.tier <= doc.classification.minLiveTier);
-        return (
-          <Section
-            key={r.key}
-            title={`${r.name} · rank ${r.rank}`}
-            intro={`${events.filter((e) => e.region === r.key && e.included).length} current VCT event(s) · ${r.broadcasts.length} broadcast(s)`}
-            actions={<MoveButtons action={moveRegion} hidden={{ original: r.key }} first={i === 0} last={i === doc.regions.length - 1} label={r.name} />}
-          >
-            {waiting.length > 0 && (
-              <Notice tone="warn">
-                No broadcast yet, so {waiting.length} event(s) that would go live can&apos;t:{" "}
-                {waiting.map((e) => e.title).join(", ")}.
-              </Notice>
-            )}
-            <RegionForm region={r} />
-            <div className="mt-4 flex flex-col gap-3">
-              {r.broadcasts.map((b, j) => (
-                <div key={b.liveKey} className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-                  <div className="mb-3 flex items-center justify-between">
-                    <p className="text-sm">
-                      <span className="font-medium">
-                        {r.name} broadcast{b.suffix}
-                      </span>{" "}
-                      <span className="text-zinc-500">
-                        · {b.channels.join(", ")} ·{" "}
-                        {b.relaySearch ? (
-                          <>on {carriedBy(b.liveKey).join(", ") || "no channel yet"}</>
-                        ) : (
-                          <span className="text-amber-700 dark:text-amber-400">no relay search yet</span>
-                        )}
-                      </span>
-                    </p>
+
+      <Section
+        title="Regions"
+        intro="Matched top to bottom against event titles; rank decides which block wins when two overlap (lower first). Sub-regions (e.g. Brazil) only air on their own broadcasts."
+      >
+        <div className="flex flex-col gap-5">
+          {doc.regions.map((r, i) => {
+            const own = entries.filter((e) => e.owner.kind === "region" && e.owner.region.key === r.key && !e.owner.subregion);
+            const waiting = events.filter((e) => e.region === r.key && e.waitingForBroadcast);
+            return (
+              <div key={r.key}>
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link href={`/regions/${r.key}`} className="font-medium hover:underline">
+                      {r.name}
+                    </Link>
+                    <Badge>rank {r.rank}</Badge>
+                    {waiting.length > 0 && (
+                      <Badge tone="warn">
+                        {waiting.length} event{waiting.length > 1 ? "s" : ""} waiting for a broadcast
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link href={`/regions/${r.key}`} className="whitespace-nowrap text-sm text-zinc-500 hover:underline">
+                      Edit region
+                    </Link>
                     <MoveButtons
-                      action={moveBroadcast}
-                      hidden={{ region: r.key, original: b.liveKey }}
-                      first={j === 0}
-                      last={j === r.broadcasts.length - 1}
-                      label={b.liveKey}
+                      action={moveRegion}
+                      hidden={{ original: r.key }}
+                      first={i === 0}
+                      last={i === doc.regions.length - 1}
+                      label={r.name}
                     />
                   </div>
-                  <FeedForm action={saveBroadcast} hidden={{ region: r.key }} feed={b} />
-                  <RelayHelp
-                    feed={b}
-                    settings={doc.settings}
-                    allFeeds={allFeeds(doc)}
-                    suggestedTitle={`VCT ${r.name}${suffixWords(b.suffix)}`}
-                    back="/regions"
-                  />
-                  <form action={deleteBroadcast} className="mt-2">
-                    <Hidden name="region" value={r.key} />
-                    <Hidden name="original" value={b.liveKey} />
-                    <Submit tone="danger">Delete broadcast</Submit>
-                  </form>
                 </div>
-              ))}
-              <details className="rounded-lg border border-dashed border-zinc-300 p-4 dark:border-zinc-700">
-                <summary className="cursor-pointer text-sm font-medium">Add a broadcast to {r.name}</summary>
-                <div className="mt-3">
-                  <FeedForm action={saveBroadcast} hidden={{ region: r.key }} />
-                </div>
-              </details>
-            </div>
-            <form action={deleteRegion} className="mt-4 border-t border-zinc-200 pt-3 dark:border-zinc-800">
-              <Hidden name="original" value={r.key} />
-              <Submit tone="danger">Delete region</Submit>
-            </form>
-          </Section>
-        );
-      })}
-      <Section title="Add a region">
-        <RegionForm />
+                <List
+                  empty={
+                    <>
+                      No broadcast.{" "}
+                      <Link href={`/regions/${r.key}#add`} className="underline">
+                        Add one
+                      </Link>
+                    </>
+                  }
+                >
+                  {own.map((e) => (
+                    <FeedRow key={e.feed.liveKey} entry={e} channels={numbers(e.feed.liveKey)} />
+                  ))}
+                </List>
+                {r.subregions.length > 0 && (
+                  <div className="mt-2 flex flex-col gap-2 border-l-2 border-zinc-200 pl-4 dark:border-zinc-800">
+                    {r.subregions.map((s) => {
+                      const subFeeds = entries.filter(
+                        (e) => e.owner.kind === "region" && e.owner.region.key === r.key && e.owner.subregion?.key === s.key,
+                      );
+                      return (
+                        <div key={s.key}>
+                          <div className="flex flex-wrap items-center gap-2 text-sm">
+                            <span className="text-zinc-600 dark:text-zinc-400">{s.name}</span>
+                            {s.useRegionBroadcasts && <Badge tone="ok">also on {r.name} broadcasts</Badge>}
+                            {!s.useRegionBroadcasts && subFeeds.length === 0 && <Badge tone="warn">never live</Badge>}
+                          </div>
+                          {subFeeds.length > 0 && (
+                            <div className="mt-1">
+                              <List>
+                                {subFeeds.map((e) => (
+                                  <FeedRow key={e.feed.liveKey} entry={e} channels={numbers(e.feed.liveKey)} />
+                                ))}
+                              </List>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </Section>
+
+      <Section title="Extra feeds of single events" intro="Added on an event's page, e.g. a partner co-broadcast official for that event only.">
+        <List empty="None.">
+          {extra.map((e) => (
+            <FeedRow key={e.feed.liveKey} entry={e} channels={numbers(e.feed.liveKey)} />
+          ))}
+        </List>
+      </Section>
+
+      <List>
+        <Disclosure title="Add a region">
+          <RegionForm action={saveRegion} />
+        </Disclosure>
+      </List>
     </>
   );
 }
-
-function RegionForm({ region }: { region?: RegionConfig }) {
-  return (
-    <form action={saveRegion} className="flex flex-col gap-3">
-      <Hidden name="original" value={region?.key ?? ""} />
-      <Grid cols={4}>
-        <Field label="Key" name="key" defaultValue={region?.key} mono placeholder="emea" />
-        <Field label="Name" name="name" defaultValue={region?.name} placeholder="EMEA" />
-        <Field label="Rank" name="rank" type="number" min={0} defaultValue={region?.rank} hint="0 = above all" />
-        <Field label="Title pattern" name="pattern" defaultValue={region?.pattern} mono placeholder="\bEMEA\b" />
-      </Grid>
-      <div>
-        <Submit tone={region ? "quiet" : "primary"}>{region ? "Save region" : "Add region"}</Submit>
-      </div>
-    </form>
-  );
-}
-
-/** " · Alt" → " Alt", for a file title. */
-const suffixWords = (suffix: string) => {
-  const w = suffix.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  return w ? ` ${w}` : "";
-};

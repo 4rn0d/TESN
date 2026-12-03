@@ -32,6 +32,8 @@ export const eventOverride = sqliteTable("event_override", {
 export const broadcast = sqliteTable("broadcast", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   regionKey: text("region_key"),
+  // set for a sub-region's broadcast (with its regionKey), e.g. "brazil"
+  subregionKey: text("subregion_key"),
   overrideId: integer("override_id").references(() => eventOverride.id, { onDelete: "cascade" }),
   position: integer("position").notNull(),
   liveKey: text("live_key").notNull().unique(),

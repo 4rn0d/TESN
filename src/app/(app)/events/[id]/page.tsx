@@ -2,14 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/dal";
-import { clearOverride, deleteExtraFeed, saveExtraFeed, saveOverride } from "@/config/actions";
-import { allFeeds } from "@/config/schema";
+import { clearOverride, saveExtraFeed, saveOverride } from "@/config/actions";
 import { loadConfig } from "@/config/store";
 import { classify } from "@/events/classify";
 import { cachedEvents } from "@/events/discover";
-import { Check, Code, Field, Flash, Grid, Hidden, Loading, Notice, Page, Section, Select, Submit } from "../../../ui";
+import { Badge, Check, Code, DangerZone, Disclosure, Facts, Field, Flash, Grid, Hidden, List, Loading, Notice, Page, Section, Select, Submit } from "../../../ui";
 import { FeedForm } from "../../feed-form";
-import { RelayHelp } from "../../relay-help";
+import { FeedRow } from "../../feed-row";
+import { carriedBy, feedEntries } from "../../feeds";
 
 export default function EventPage(props: PageProps<"/events/[id]">) {
   return (
@@ -31,17 +31,21 @@ async function Body({ params, searchParams }: PageProps<"/events/[id]">) {
   // what the rules alone decide, and what applies with the override
   const auto = classify(listed, { ...doc, eventOverrides: [] })[0];
   const now = classify(listed, doc).find((e) => e.vlrEventId === id);
-  const carriedBy = (key: string) => doc.channels.filter((c) => c.liveKeys.includes(key)).map((c) => c.number);
+  const extra = feedEntries(doc).filter((e) => e.owner.kind === "event" && e.owner.override.vlrEventId === id);
 
   return (
     <Page
       title={now?.title ?? `vlr event ${id}`}
+      back={{ href: "/events", label: "Events" }}
+      badges={
+        <>
+          <Badge tone={now?.live ? "ok" : now?.included ? "warn" : "muted"}>{now?.live ? "live" : "not live"}</Badge>
+          {o && <Badge tone="info">override</Badge>}
+        </>
+      }
       intro={
         <>
-          <Link href="/events" className="hover:underline">
-            ← Events
-          </Link>{" "}
-          · vlr.gg event <Code>{id}</Code>
+          vlr.gg event <Code>{id}</Code>
           {now?.url && (
             <>
               {" "}
@@ -63,28 +67,32 @@ async function Body({ params, searchParams }: PageProps<"/events/[id]">) {
       )}
 
       <Section title="Decision">
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-sm">
-          <dt className="text-zinc-500">vlr title</dt>
-          <dd>{now?.vlrTitle ?? "—"}</dd>
-          <dt className="text-zinc-500">Tier</dt>
-          <dd>
-            {now?.tier ? `T${now.tier}` : "—"} <span className="text-zinc-500">({now?.tierSource ?? "—"})</span>
-          </dd>
-          <dt className="text-zinc-500">Region</dt>
-          <dd>
-            {now?.regionName ?? "—"} <span className="text-zinc-500">({now?.regionSource ?? "—"})</span>
-          </dd>
-          <dt className="text-zinc-500">Feeds</dt>
-          <dd className="font-mono text-xs">
-            {now?.feeds.length
-              ? now.feeds.map((f) => `${f.liveKey} → ${carriedBy(f.liveKey).join(", ") || "no channel"}`).join(" · ")
-              : "none"}
-          </dd>
-          <dt className="text-zinc-500">Result</dt>
-          <dd className={now?.live ? "text-green-700 dark:text-green-400" : "text-amber-700 dark:text-amber-400"}>
-            {now?.reason ?? "—"}
-          </dd>
-        </dl>
+        <Facts
+          items={[
+            ["Result", <span key="r" className={now?.live ? "text-green-700 dark:text-green-400" : "text-amber-700 dark:text-amber-400"}>{now?.reason ?? "—"}</span>],
+            ["vlr title", now?.vlrTitle ?? "—"],
+            ["Tier", <>{now?.tier ? `T${now.tier}` : "—"} <span className="text-zinc-500">({now?.tierSource ?? "—"})</span></>],
+            ["Region", <>{now?.scopeName ?? "—"} <span className="text-zinc-500">({now?.regionSource ?? "—"})</span></>],
+            [
+              "Feeds",
+              now?.feeds.length ? (
+                <span className="flex flex-wrap gap-x-3 gap-y-1">
+                  {now.feeds.map((f) => (
+                    <Link key={f.liveKey} href={`/broadcasts/${f.liveKey}`} className="underline">
+                      {f.liveKey}
+                      <span className="text-zinc-500">
+                        {" "}
+                        → {carriedBy(doc, f.liveKey).map((c) => c.number).join(", ") || "no channel"}
+                      </span>
+                    </Link>
+                  ))}
+                </span>
+              ) : (
+                "none"
+              ),
+            ],
+          ]}
+        />
       </Section>
 
       <Section
@@ -113,42 +121,35 @@ async function Body({ params, searchParams }: PageProps<"/events/[id]">) {
             <Submit>Save override</Submit>
           </div>
         </form>
-        {o && (
-          <form action={clearOverride} className="mt-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
-            <Hidden name="event" value={id} />
-            <Submit tone="danger">Back to automatic (remove override and extra feeds)</Submit>
-          </form>
-        )}
       </Section>
 
       <Section
-        title="Extra feeds for this event"
-        intro="Only for this event, after its region's broadcasts, e.g. a partner co-broadcast that is official for this event only."
+        title="Extra feeds"
+        intro="Only for this event, after its region's broadcasts, e.g. a partner co-broadcast official for this event only."
       >
-        <div className="flex flex-col gap-4">
-          {o?.extraFeeds.map((f) => (
-            <div key={f.liveKey} className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-              <FeedForm action={saveExtraFeed} hidden={{ event: id }} feed={f} noun="feed" />
-              <RelayHelp
-                feed={f}
-                settings={doc.settings}
-                allFeeds={allFeeds(doc)}
-                suggestedTitle={`${f.suffix.replace(/[^\p{L}\p{N}]+/gu, " ").trim() || `Event ${id}`} Feed`}
-                back={`/events/${id}`}
-              />
-              <form action={deleteExtraFeed} className="mt-2">
-                <Hidden name="event" value={id} />
-                <Hidden name="original" value={f.liveKey} />
-                <Submit tone="danger">Delete feed</Submit>
-              </form>
-            </div>
-          ))}
-          <div className="rounded-lg border border-dashed border-zinc-300 p-4 dark:border-zinc-700">
-            <p className="mb-2 text-sm font-medium">Add an extra feed</p>
-            <FeedForm action={saveExtraFeed} hidden={{ event: id }} noun="feed" relayPlaceholder='library_id:24 AND title:"Red Bull Feed"' />
-          </div>
+        <div className="flex flex-col gap-3">
+          <List empty="None.">
+            {extra.map((e) => (
+              <FeedRow key={e.feed.liveKey} entry={e} channels={carriedBy(doc, e.feed.liveKey).map((c) => c.number)} />
+            ))}
+          </List>
+          <List>
+            <Disclosure title="Add an extra feed">
+              <FeedForm action={saveExtraFeed} hidden={{ event: id }} noun="feed" relayPlaceholder='library_id:24 AND title:"Red Bull Feed"' />
+            </Disclosure>
+          </List>
         </div>
       </Section>
+
+      {o && (
+        <DangerZone>
+          <form action={clearOverride}>
+            <Hidden name="event" value={id} />
+            <Submit tone="danger">Back to automatic</Submit>
+          </form>
+          <span className="text-sm text-zinc-500">Removes the override and its extra feeds.</span>
+        </DangerZone>
+      )}
     </Page>
   );
 }

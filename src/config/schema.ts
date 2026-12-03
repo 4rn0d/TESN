@@ -103,14 +103,29 @@ export const classificationSchema = z.object({
   tierRules: z.array(tierRuleSchema),
 });
 
+/**
+ * Part of a region with its own broadcasts, e.g. Brazil in the Americas: the
+ * Americas broadcast only shows North America, so Brazil qualifiers mustn't
+ * air on it. Ordered: the first sub-region whose pattern matches the title.
+ */
+export const subregionSchema = z.object({
+  key: regionKey,
+  name: z.string().trim().min(1),
+  pattern,
+  /** Also air on the region's broadcasts (after its own). */
+  useRegionBroadcasts: z.boolean().default(false),
+  broadcasts: z.array(feedSchema).default([]),
+});
+
 /** Ordered: the first region whose pattern matches the title. Lower rank = more important. */
 export const regionSchema = z.object({
   key: regionKey,
   name: z.string().trim().min(1),
   rank: z.number().int().min(0),
   pattern,
-  /** Official broadcasts every event of this region can air on, in matching order. */
+  /** Official broadcasts for the region's events that match no sub-region, in matching order. */
   broadcasts: z.array(feedSchema),
+  subregions: z.array(subregionSchema).default([]),
 });
 
 /** Manual corrections for one vlr event. Everything else is automatic. */
@@ -207,6 +222,10 @@ export const configSchema = z.preprocess(fillDefaults, z
     };
 
     for (const k of dup(doc.regions, (r) => r.key)) issue(["regions"], `region ${k} is defined twice`);
+    doc.regions.forEach((r, ri) => {
+      for (const k of dup(r.subregions, (s) => s.key))
+        issue(["regions", ri, "subregions"], `${r.name}: sub-region ${k} is defined twice`);
+    });
     const regionKeys = new Set(doc.regions.map((r) => r.key));
     for (const id of dup(doc.eventOverrides, (o) => String(o.vlrEventId)))
       issue(["eventOverrides"], `vlr event ${id} has two override entries`);
@@ -259,10 +278,14 @@ export const configSchema = z.preprocess(fillDefaults, z
 
 /** Every feed in the config: regional broadcasts, then per-event extra feeds. */
 export function allFeeds(doc: Pick<ConfigDoc, "regions" | "eventOverrides">): FeedConfig[] {
-  return [...doc.regions.flatMap((r) => r.broadcasts), ...doc.eventOverrides.flatMap((o) => o.extraFeeds)];
+  return [
+    ...doc.regions.flatMap((r) => [...r.broadcasts, ...r.subregions.flatMap((s) => s.broadcasts)]),
+    ...doc.eventOverrides.flatMap((o) => o.extraFeeds),
+  ];
 }
 
 export type ConfigDoc = z.infer<typeof configSchema>;
+export type SubregionConfig = z.infer<typeof subregionSchema>;
 export type Settings = z.infer<typeof settingsSchema>;
 export type Timing = z.infer<typeof timingSchema>;
 export type LiveWatch = z.infer<typeof liveWatchSchema>;

@@ -4,7 +4,7 @@ import { deleteGraphics, saveGraphics } from "@/config/actions";
 import { GRAPHICS_WHEN_OPTIONS } from "@/config/labels";
 import type { GraphicsConfig } from "@/config/schema";
 import { loadConfig } from "@/config/store";
-import { Code, Field, Flash, Grid, Hidden, Loading, Page, Section, Select, Submit, TextArea } from "../../ui";
+import { Badge, Code, Disclosure, Field, Flash, Grid, Hidden, List, Loading, Page, Select, Submit, TextArea } from "../../ui";
 
 export default function GraphicsPage({ searchParams }: PageProps<"/graphics">) {
   return (
@@ -33,18 +33,25 @@ async function Body({ searchParams }: Pick<PageProps<"/graphics">, "searchParams
   return (
     <>
       <Flash saved={saved} error={error} />
-      {doc.graphics.map((g) => (
-        <Section key={g.name} title={g.name}>
-          <GraphicsForm preset={g} />
-          <form action={deleteGraphics} className="mt-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
-            <Hidden name="original" value={g.name} />
-            <Submit tone="danger">Delete preset</Submit>
-          </form>
-        </Section>
-      ))}
-      <Section title="Add a preset">
-        <GraphicsForm />
-      </Section>
+      <List>
+        {doc.graphics.map((g) => (
+          <Disclosure
+            key={g.name}
+            title={g.name}
+            meta={<span className="font-mono text-xs">{g.elements.join(" · ")}</span>}
+            badges={<Badge>{GRAPHICS_WHEN_OPTIONS.find((o) => o.value === g.when)?.label ?? g.when}</Badge>}
+          >
+            <GraphicsForm preset={g} />
+            <form action={deleteGraphics} className="mt-3">
+              <Hidden name="original" value={g.name} />
+              <Submit tone="danger">Delete preset</Submit>
+            </form>
+          </Disclosure>
+        ))}
+        <Disclosure title="Add a preset" open={doc.graphics.length === 0}>
+          <GraphicsForm />
+        </Disclosure>
+      </List>
     </>
   );
 }

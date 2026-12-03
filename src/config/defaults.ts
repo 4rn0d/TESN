@@ -37,9 +37,22 @@ export const DEFAULT_CLASSIFICATION: Classification = {
 // Plan §2: Americas > EMEA > Pacific > China; international events above all.
 // No broadcasts by default: official channels are site-specific config.
 export const DEFAULT_REGIONS: RegionConfig[] = [
-  { key: "international", name: "International", rank: 0, pattern: String.raw`\b(Masters|Champions)\b`, broadcasts: [] },
-  { key: "americas", name: "Americas", rank: 1, pattern: String.raw`\bAmericas?\b`, broadcasts: [] },
-  { key: "emea", name: "EMEA", rank: 2, pattern: String.raw`\bEMEA\b`, broadcasts: [] },
-  { key: "pacific", name: "Pacific", rank: 3, pattern: String.raw`\bPacific\b`, broadcasts: [] },
-  { key: "china", name: "China", rank: 4, pattern: String.raw`\bChina\b`, broadcasts: [] },
+  { key: "international", name: "International", rank: 0, pattern: String.raw`\b(Masters|Champions)\b`, broadcasts: [], subregions: [] },
+  {
+    key: "americas",
+    name: "Americas",
+    rank: 1,
+    pattern: String.raw`\bAmericas?\b`,
+    broadcasts: [],
+    // The Americas broadcast shows the league and North America only. Brazil
+    // and LATAM qualifiers stream on their own channels, in other languages.
+    subregions: [
+      { key: "na", name: "North America", pattern: String.raw`\bNorth America\b|\bNA\b`, useRegionBroadcasts: true, broadcasts: [] },
+      { key: "latam", name: "LATAM", pattern: String.raw`\bLATAM\b|\bLatin America\b`, useRegionBroadcasts: false, broadcasts: [] },
+      { key: "brazil", name: "Brazil", pattern: String.raw`\bBrazil\b|\bBrasil\b`, useRegionBroadcasts: false, broadcasts: [] },
+    ],
+  },
+  { key: "emea", name: "EMEA", rank: 2, pattern: String.raw`\bEMEA\b`, broadcasts: [], subregions: [] },
+  { key: "pacific", name: "Pacific", rank: 3, pattern: String.raw`\bPacific\b`, broadcasts: [], subregions: [] },
+  { key: "china", name: "China", rank: 4, pattern: String.raw`\bChina\b`, broadcasts: [], subregions: [] },
 ];

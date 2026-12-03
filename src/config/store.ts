@@ -8,6 +8,7 @@ import {
   describeIssues,
   liveWatchSchema,
   regionSchema,
+  subregionSchema,
   settingsSchema,
   timingSchema,
   type ConfigDoc,
@@ -24,9 +25,20 @@ import {
 
 export * from "./defaults";
 
-/** A region as stored in settings: its broadcasts live in the broadcast table. */
-const regionFields = ({ key, name, rank, pattern }: RegionConfig) => ({ key, name, rank, pattern });
-const regionsWithoutBroadcasts = z.array(regionSchema.omit({ broadcasts: true }));
+/** A region as stored in settings: its broadcasts (and its sub-regions') live in the broadcast table. */
+const regionFields = ({ key, name, rank, pattern, subregions }: RegionConfig) => ({
+  key,
+  name,
+  rank,
+  pattern,
+  subregions: subregions.map(({ key, name, pattern, useRegionBroadcasts }) => ({ key, name, pattern, useRegionBroadcasts })),
+});
+const regionsWithoutBroadcasts = z.array(
+  regionSchema
+    .omit({ broadcasts: true, subregions: true })
+    // saved before sub-regions existed: absent, and filled from the defaults
+    .extend({ subregions: z.array(subregionSchema.omit({ broadcasts: true })).optional() }),
+);
 
 type Db = ReturnType<typeof getDb>;
 
@@ -68,7 +80,14 @@ export function loadConfig(db: Db = getDb()): ConfigDoc {
       "regions",
       regionsWithoutBroadcasts,
       DEFAULT_REGIONS.map(regionFields),
-    ).map((r) => ({ ...r, broadcasts: feeds.filter((f) => f.regionKey === r.key).map(toFeed) })),
+    ).map((r) => ({
+      ...r,
+      broadcasts: feeds.filter((f) => f.regionKey === r.key && !f.subregionKey).map(toFeed),
+      subregions: (r.subregions ?? DEFAULT_REGIONS.find((d) => d.key === r.key)?.subregions ?? []).map((s) => ({
+        ...s,
+        broadcasts: feeds.filter((f) => f.regionKey === r.key && f.subregionKey === s.key).map(toFeed),
+      })),
+    })),
     eventOverrides: overrides.map((o) => ({
       vlrEventId: o.vlrEventId,
       ignore: o.ignore,
@@ -143,9 +162,14 @@ export function saveConfig(input: unknown, db: Db = getDb()): SaveResult {
     tx.delete(t.channel).run();
     tx.delete(t.graphicsPreset).run();
 
-    doc.regions.forEach((r) =>
-      r.broadcasts.forEach((f, j) => tx.insert(t.broadcast).values({ regionKey: r.key, position: j, ...f }).run()),
-    );
+    doc.regions.forEach((r) => {
+      r.broadcasts.forEach((f, j) => tx.insert(t.broadcast).values({ regionKey: r.key, position: j, ...f }).run());
+      r.subregions.forEach((s) =>
+        s.broadcasts.forEach((f, j) =>
+          tx.insert(t.broadcast).values({ regionKey: r.key, subregionKey: s.key, position: j, ...f }).run(),
+        ),
+      );
+    });
     doc.eventOverrides.forEach((o, i) => {
       const { id } = tx
         .insert(t.eventOverride)

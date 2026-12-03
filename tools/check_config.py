@@ -43,7 +43,8 @@ def rebuild(doc, events, mods):
                 yield e, fs
 
     # the planner declares each carried broadcast's relay search under its live key
-    feeds = {f["liveKey"]: f for r in doc["regions"] for f in r["broadcasts"]}
+    feeds = {f["liveKey"]: f for r in doc["regions"]
+             for f in r["broadcasts"] + [b for sub in r.get("subregions", []) for b in sub["broadcasts"]]}
     feeds.update({f["liveKey"]: f for o in doc["eventOverrides"] for f in o["extraFeeds"]})
 
     def relays(ch, shape):

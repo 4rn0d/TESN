@@ -110,7 +110,7 @@ function Row({ e }: { e: ResolvedEvent }) {
         <div className="text-xs text-zinc-500">{e.status}</div>
       </td>
       <td className="px-3 py-2">{e.tier ? `T${e.tier}` : "—"}</td>
-      <td className="px-3 py-2">{e.regionName ?? "—"}</td>
+      <td className="px-3 py-2">{e.scopeName ?? "—"}</td>
       <td className={`px-3 py-2 ${tone}`}>{e.reason}</td>
     </tr>
   );

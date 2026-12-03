@@ -27,7 +27,18 @@ export type ResolvedEvent = {
   regionName: string | null;
   regionRank: number | null;
   regionSource: string;
-  /** Feeds in matching order: the region's broadcasts, then the event's extra feeds. */
+  /** The first of the region's sub-regions whose pattern matches (e.g. brazil), or null: region-wide. */
+  subregion: string | null;
+  subregionName: string | null;
+  /** "Americas · Brazil", or just "Americas". */
+  scopeName: string | null;
+  /**
+   * Would go live but has no broadcast to air on (its region's, or its
+   * sub-region's if that uses the region's). False for a sub-region kept off
+   * air on purpose: no broadcast of its own and not using the region's.
+   */
+  waitingForBroadcast: boolean;
+  /** Feeds in matching order: the sub-region's broadcasts, the region's (if it uses them), then the event's extra feeds. */
   feeds: FeedConfig[];
   live: boolean;
   /** Why the event is or isn't carried live, in one line. */
@@ -80,7 +91,11 @@ export function classify(
     const region = o?.region ? regions.find((r) => r.key === o.region) : regionByRule;
     const regionSource = o?.region ? "override" : regionByRule ? regionByRule.pattern : "no region matched";
 
-    const feeds = [...(region?.broadcasts ?? []), ...(o?.extraFeeds ?? [])];
+    const sub = region?.subregions.find((s) => re(s.pattern).test(e.title)) ?? null;
+    const scopeName = region ? (sub ? `${region.name} · ${sub.name}` : region.name) : null;
+    const official = sub ? [...sub.broadcasts, ...(sub.useRegionBroadcasts ? region!.broadcasts : [])] : (region?.broadcasts ?? []);
+    const feeds = [...official, ...(o?.extraFeeds ?? [])];
+    const offAir = !!sub && !sub.useRegionBroadcasts && sub.broadcasts.length === 0;
 
     let reason: string;
     let live = false;
@@ -89,7 +104,8 @@ export function classify(
     else if (tier === null) reason = "No tier rule matched";
     else if (tier > c.minLiveTier) reason = `T${tier}: below the live cut-off (T${c.minLiveTier})`;
     else if (!region && feeds.length === 0) reason = "No region matched";
-    else if (feeds.length === 0) reason = `No official broadcast configured for ${region?.name}`;
+    else if (feeds.length === 0 && offAir) reason = `${scopeName} isn't aired (no broadcast of its own)`;
+    else if (feeds.length === 0) reason = `No official broadcast configured for ${scopeName}`;
     else {
       live = true;
       reason = `Live: matches on ${feeds.map((f) => f.liveKey).join(" / ")} air`;
@@ -110,6 +126,11 @@ export function classify(
       regionName: region?.name ?? null,
       regionRank: region?.rank ?? null,
       regionSource,
+      subregion: sub?.key ?? null,
+      subregionName: sub?.name ?? null,
+      scopeName,
+      waitingForBroadcast:
+        !live && !o?.ignore && (included || !!o) && tier !== null && tier <= c.minLiveTier && feeds.length === 0 && !offAir,
       feeds,
       live,
       reason,

@@ -82,6 +82,42 @@ describe("default rules on the real 2026-12-02 event list", () => {
   });
 });
 
+describe("sub-regions", () => {
+  const events = run();
+
+  it("keeps Brazil and LATAM qualifiers off the Americas broadcast", () => {
+    for (const id of [3183, 3184, 3185, 3188]) {
+      const e = byId(events, id);
+      expect(e).toMatchObject({ region: "americas", live: false, waitingForBroadcast: false, feeds: [] });
+      expect(e.reason).toMatch(/^Americas · (Brazil|LATAM) isn't aired/);
+    }
+    expect(byId(events, 3183).subregion).toBe("brazil");
+    expect(byId(events, 3184).subregion).toBe("latam");
+  });
+
+  it("airs North America and region-wide Americas events on the Americas broadcast", () => {
+    expect(byId(events, 3179)).toMatchObject({ subregion: "na", scopeName: "Americas · North America", live: true, feeds: [AMERICAS] });
+    expect(byId(events, 3178)).toMatchObject({ subregion: null, scopeName: "Americas", live: true, feeds: [AMERICAS] });
+  });
+
+  it("airs a sub-region on its own broadcast once it has one, before the region's", () => {
+    const BR = feed("LIVE_BRAZIL", ["twitch.tv/valorant_br"]);
+    const regionsWithBr = regions({ americas: [AMERICAS] }).map((r) =>
+      r.key !== "americas"
+        ? r
+        : { ...r, subregions: r.subregions.map((s) => (s.key === "brazil" ? { ...s, broadcasts: [BR], useRegionBroadcasts: true } : s)) },
+    );
+    const e = classify(listed, { classification: DEFAULT_CLASSIFICATION, regions: regionsWithBr, eventOverrides: [] }).find(
+      (x) => x.vlrEventId === 3183,
+    )!;
+    expect(e).toMatchObject({ live: true, feeds: [BR, AMERICAS] });
+  });
+
+  it("still waits for a broadcast when a region-wide event has none", () => {
+    expect(byId(run([], {}), 3178)).toMatchObject({ live: false, waitingForBroadcast: true });
+  });
+});
+
 describe("overrides", () => {
   const redBull = feed("LIVE_REDBULL", ["twitch.tv/redbull", "*"], " · Red Bull");
   const o = (patch: Partial<EventOverride>): EventOverride => ({

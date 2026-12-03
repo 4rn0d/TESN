@@ -61,12 +61,8 @@ export function RelayHelp({
   ].join("\n");
 
   return (
-    <details className="mt-3 text-sm" open={!feed.remoteStreamYaml && !!feed.dispatcharrUuid}>
-      <summary className="cursor-pointer text-zinc-500">
-        Set up its relay (remote stream)
-        {feed.remoteStreamYaml ? <> · written to <Code>{feed.remoteStreamYaml}</Code></> : null}
-      </summary>
-      <ol className="mt-3 flex list-decimal flex-col gap-3 pl-5">
+    <div className="text-sm">
+      <ol className="flex list-decimal flex-col gap-3 pl-5">
         <li>
           In Dispatcharr, add a channel <Code>{title}</Code> with the <b>Streamlink</b> profile and the stream{" "}
           <Code>{source}</Code>. Copy its UUID.
@@ -127,7 +123,7 @@ export function RelayHelp({
         </li>
         <li>
           In ErsatzTV, scan the <b>Remote Streams</b> library, then reset the playouts of the channels that carry this
-          broadcast. Probe → scan → reset, in that order.
+          feed. Probe → scan → reset, in that order.
         </li>
         <li>
           {feed.relaySearch ? (
@@ -151,6 +147,6 @@ export function RelayHelp({
           : one relay search would find both files. Pick titles that don&apos;t contain each other.
         </p>
       )}
-    </details>
+    </div>
   );
 }

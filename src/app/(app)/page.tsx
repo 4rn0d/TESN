@@ -5,7 +5,8 @@ import { allFeeds } from "@/config/schema";
 import { loadConfig } from "@/config/store";
 import { getDbStatus } from "@/db/status";
 import { resolveEvents } from "@/events/resolve";
-import { Loading, Notice, Page, Section } from "../ui";
+import { Badge, List, ListRow, Loading, Notice, Page, Section } from "../ui";
+import { carriedBy, feedEntries } from "./feeds";
 
 export default function Overview() {
   return (
@@ -26,9 +27,29 @@ async function Body() {
   const feeds = allFeeds(doc);
   const unconfigured = doc.channels.length === 0 && feeds.length === 0;
 
+  // what blocks something from airing, each with where to fix it
+  const todo: { href: string; text: string }[] = [
+    ...feedEntries(doc)
+      .filter((e) => !e.feed.relaySearch)
+      .map((e) => ({ href: `/broadcasts/${e.feed.liveKey}`, text: `${e.title} has no relay yet, so no channel can air it` })),
+    ...feedEntries(doc)
+      .filter((e) => e.feed.relaySearch && carriedBy(doc, e.feed.liveKey).length === 0)
+      .map((e) => ({ href: `/broadcasts/${e.feed.liveKey}`, text: `${e.title} isn't on any channel` })),
+    ...doc.regions.flatMap((r) => {
+      const n = events.filter((e) => e.region === r.key && e.waitingForBroadcast).length;
+      return n ? [{ href: `/regions/${r.key}`, text: `${n} ${r.name} event(s) would go live but ${r.name} has no broadcast` }] : [];
+    }),
+    ...doc.channels
+      .filter((c) => c.dayparts.length === 0)
+      .map((c) => ({ href: `/channels/${c.number}`, text: `Channel ${c.number} has an empty day grid` })),
+    ...(!doc.settings.dispatcharrUrl || !doc.settings.remoteStreamsDir
+      ? [{ href: "/settings", text: "Dispatcharr URL or remote streams folder not set: relays can't be written" }]
+      : []),
+  ];
+
   const stats: [string, number, string][] = [
     ["Events going live", live.length, "/events"],
-    ["Official broadcasts", feeds.length, "/regions"],
+    ["Broadcasts", feeds.length, "/regions"],
     ["Channels", doc.channels.length, "/channels"],
     ["Event overrides", doc.eventOverrides.length, "/events"],
   ];
@@ -38,7 +59,7 @@ async function Body() {
       {unconfigured && (
         <Notice tone="warn">
           No broadcasts or channels yet. <Link href="/config" className="underline">Import</Link> the sample or an
-          export, or start with the <Link href="/regions" className="underline">official broadcasts</Link>.
+          export, or start with the <Link href="/regions" className="underline">broadcasts</Link>.
         </Notice>
       )}
       {refresh && !refresh.ok && (
@@ -59,38 +80,47 @@ async function Body() {
         ))}
       </div>
 
+      {todo.length > 0 && (
+        <Section title="Needs attention" intro="Each of these keeps something from airing.">
+          <List>
+            {todo.map((t, i) => (
+              <ListRow key={i} href={t.href} title={<span className="font-normal">{t.text}</span>} />
+            ))}
+          </List>
+        </Section>
+      )}
+
       {live.length > 0 && (
         <Section title="Live events">
-          <ul className="divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
+          <List>
             {live.map((e) => (
-              <li key={e.vlrEventId} className="flex flex-wrap items-baseline gap-x-3 py-2">
-                <Link href={`/events/${e.vlrEventId}`} className="font-medium hover:underline">
-                  {e.title}
-                </Link>
-                <span className="text-zinc-500">
-                  T{e.tier} · {e.regionName} · {e.dates} · {e.feeds.map((f) => f.liveKey).join(", ")}
-                </span>
-              </li>
+              <ListRow
+                key={e.vlrEventId}
+                href={`/events/${e.vlrEventId}`}
+                title={e.title}
+                meta={[`T${e.tier}`, e.scopeName, e.dates].filter(Boolean).join(" · ")}
+                badges={e.feeds.map((f) => (
+                  <Badge key={f.liveKey}>{f.liveKey}</Badge>
+                ))}
+              />
             ))}
-          </ul>
+          </List>
         </Section>
       )}
 
       {doc.channels.length > 0 && (
         <Section title="Channels">
-          <ul className="divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
+          <List>
             {doc.channels.map((c) => (
-              <li key={c.number} className="flex items-baseline gap-3 py-2">
-                <Link href={`/channels/${c.number}`} className="font-medium hover:underline">
-                  {c.number} · {c.name}
-                </Link>
-                <span className="text-zinc-500">
-                  {c.role === "vct" ? "VCT channel" : "Main Event"} · {c.liveKeys.length} feed(s) ·{" "}
-                  {c.dayparts.length} daypart(s)
-                </span>
-              </li>
+              <ListRow
+                key={c.number}
+                href={`/channels/${c.number}`}
+                title={`${c.number} · ${c.name}`}
+                meta={`${c.liveKeys.length} live broadcast(s) · ${c.dayparts.length} dayparts`}
+                badges={<Badge>{c.role === "vct" ? "VCT channel" : "Main Event"}</Badge>}
+              />
             ))}
-          </ul>
+          </List>
         </Section>
       )}
 

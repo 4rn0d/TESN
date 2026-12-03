@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 // ---- auth pages -------------------------------------------------------------
@@ -23,12 +24,38 @@ export const PASSWORD_ERRORS: Record<string, string> = {
 
 // ---- page structure ----------------------------------------------------------
 
-export function Page({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
+export function Page({
+  title,
+  intro,
+  back,
+  badges,
+  actions,
+  children,
+}: {
+  title: ReactNode;
+  intro?: ReactNode;
+  /** Breadcrumb to the parent page. */
+  back?: { href: string; label: string };
+  badges?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {intro && <p className="mt-1 max-w-3xl text-sm text-zinc-600 dark:text-zinc-400">{intro}</p>}
+      <header className="flex flex-col gap-1">
+        {back && (
+          <Link href={back.href} className="w-fit text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
+            ← {back.label}
+          </Link>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+            {badges}
+          </div>
+          {actions && <div className="flex items-center gap-2">{actions}</div>}
+        </div>
+        {intro && <p className="max-w-3xl text-sm text-zinc-600 dark:text-zinc-400">{intro}</p>}
       </header>
       {children}
     </div>
@@ -40,23 +67,146 @@ export function Section({
   intro,
   children,
   actions,
+  id,
 }: {
-  title: string;
+  title: ReactNode;
   intro?: ReactNode;
   children: ReactNode;
   actions?: ReactNode;
+  id?: string;
 }) {
   return (
-    <section className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+    <section id={id} className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
           <h2 className="font-semibold">{title}</h2>
-          {intro && <p className="mt-0.5 text-sm text-zinc-500">{intro}</p>}
+          {intro && <p className="mt-0.5 max-w-3xl text-sm text-zinc-500">{intro}</p>}
         </div>
         {actions}
       </div>
       {children}
     </section>
+  );
+}
+
+// ---- lists ------------------------------------------------------------------------
+
+type Tone = "ok" | "warn" | "muted" | "info" | "error";
+const badgeCls: Record<Tone, string> = {
+  ok: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300",
+  warn: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300",
+  error: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
+  info: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
+  muted: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
+};
+
+export function Badge({ tone = "muted", children }: { tone?: Tone; children: ReactNode }) {
+  return (
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${badgeCls[tone]}`}>
+      {children}
+    </span>
+  );
+}
+
+/** A bordered list of rows (ListRow, Disclosure, or anything). */
+export function List({ children, empty }: { children: ReactNode; empty?: ReactNode }) {
+  const items = Array.isArray(children) ? children.flat().filter(Boolean) : children ? [children] : [];
+  if (items.length === 0 && empty) return <p className="text-sm text-zinc-500">{empty}</p>;
+  return (
+    <div className="divide-y divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+      {children}
+    </div>
+  );
+}
+
+/** One clickable row leading to an item's own page. */
+export function ListRow({
+  href,
+  title,
+  meta,
+  badges,
+  aside,
+}: {
+  href: string;
+  title: ReactNode;
+  meta?: ReactNode;
+  badges?: ReactNode;
+  /** Controls kept outside the link (e.g. move buttons). */
+  aside?: ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-2 bg-white pr-2 hover:bg-zinc-50 dark:bg-zinc-950 dark:hover:bg-zinc-900">
+      <Link href={href} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{title}</span>
+            {badges}
+          </div>
+          {meta && <div className="mt-0.5 truncate text-sm text-zinc-500">{meta}</div>}
+        </div>
+        <span aria-hidden className="text-zinc-400">
+          ›
+        </span>
+      </Link>
+      {aside}
+    </div>
+  );
+}
+
+/** A row that opens in place to edit it. */
+export function Disclosure({
+  title,
+  meta,
+  badges,
+  open,
+  children,
+}: {
+  title: ReactNode;
+  meta?: ReactNode;
+  badges?: ReactNode;
+  open?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details open={open} className="group bg-white dark:bg-zinc-950">
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900 [&::-webkit-details-marker]:hidden">
+        <span aria-hidden className="text-zinc-400 transition-transform group-open:rotate-90">
+          ›
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{title}</span>
+            {badges}
+          </div>
+          {meta && <div className="mt-0.5 truncate text-sm text-zinc-500">{meta}</div>}
+        </div>
+      </summary>
+      <div className="border-t border-zinc-200 bg-zinc-50/50 px-4 py-4 dark:border-zinc-800 dark:bg-zinc-900/30">{children}</div>
+    </details>
+  );
+}
+
+/** Destructive actions, kept apart at the bottom of an item's page. */
+export function DangerZone({ children }: { children: ReactNode }) {
+  return (
+    <section className="rounded-xl border border-red-200 p-5 dark:border-red-950">
+      <h2 className="mb-3 text-sm font-semibold text-red-700 dark:text-red-400">Danger zone</h2>
+      <div className="flex flex-wrap items-center gap-3">{children}</div>
+    </section>
+  );
+}
+
+/** Two-column label / value list. */
+export function Facts({ items }: { items: [ReactNode, ReactNode][] }) {
+  return (
+    <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-sm">
+      {items.map(([k, v], i) => (
+        <div key={i} className="contents">
+          <dt className="text-zinc-500">{k}</dt>
+          <dd className="min-w-0 break-words">{v}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -70,7 +220,7 @@ export function Notice({ tone, children }: { tone: "error" | "ok" | "warn"; chil
     ok: "border-green-300 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-200",
     warn: "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200",
   }[tone];
-  return <div className={`mb-4 rounded-md border px-3 py-2 text-sm ${cls}`}>{children}</div>;
+  return <div className={`rounded-md border px-3 py-2 text-sm ${cls}`}>{children}</div>;
 }
 
 /** ?saved=… / ?error=… set by the config actions' redirect. */

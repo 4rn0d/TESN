@@ -1,0 +1,1 @@
+ALTER TABLE `broadcast` ADD `subregion_key` text;

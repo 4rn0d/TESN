@@ -46,11 +46,28 @@ regions:
     name: International
     rank: 0
     pattern: \b(Masters|Champions)\b
+    subregions: []
     broadcasts: []
   - key: americas
     name: Americas
     rank: 1
     pattern: \bAmericas?\b
+    subregions:
+      - key: na
+        name: North America
+        pattern: \bNorth America\b|\bNA\b
+        useRegionBroadcasts: true
+        broadcasts: []
+      - key: latam
+        name: LATAM
+        pattern: \bLATAM\b|\bLatin America\b
+        useRegionBroadcasts: false
+        broadcasts: []
+      - key: brazil
+        name: Brazil
+        pattern: \bBrazil\b|\bBrasil\b
+        useRegionBroadcasts: false
+        broadcasts: []
     broadcasts:
       - liveKey: LIVE_AMERICAS
         suffix: ""
@@ -66,6 +83,7 @@ regions:
     name: EMEA
     rank: 2
     pattern: \bEMEA\b
+    subregions: []
     broadcasts:
       - liveKey: LIVE_EMEA
         suffix: ""
@@ -81,11 +99,13 @@ regions:
     name: Pacific
     rank: 3
     pattern: \bPacific\b
+    subregions: []
     broadcasts: []
   - key: china
     name: China
     rank: 4
     pattern: \bChina\b
+    subregions: []
     broadcasts: []
 eventOverrides:
   - vlrEventId: 3179

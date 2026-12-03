@@ -25,7 +25,7 @@ admin account. To start from the VCT setup, import `config/sample.yaml` under
 
 Everything the old scripts kept as constants lives in SQLite and is edited in
 the UI: services and timing (**Settings**), classification rules (**Rules**),
-regions and their official broadcasts (**Regions & broadcasts**), channels with
+regions and their official broadcasts (**Broadcasts**, one page per broadcast), channels with
 their content pools, day grid and anchored shows (**Channels**), and on-screen
 graphics presets (**Graphics**).
 
@@ -50,7 +50,7 @@ wrong. The shape is defined once, in `src/config/schema.ts`; defaults in
    Dispatcharr remote stream); channels just tick the broadcasts they may air.
    The live key is an internal name for that relay, generated when left empty
    (`LIVE_EMEA`, `LIVE_PACIFIC_2`, `LIVE_REDBULL` from a suffix).
-   Under each saved broadcast, **Set up its relay** walks through a new remote
+   Each broadcast's page has a **Relay** section that walks through a new remote
    stream: create the Dispatcharr channel, paste its UUID, then **Check relay and
    write remote stream** checks that the relay answers, writes the YAML
    (`url: http://…/proxy/ts/stream/<uuid>`, `is_live: true`) into the

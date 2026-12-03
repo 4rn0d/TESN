@@ -30,8 +30,15 @@ function done(path: string, result: SaveResult, saved = "1"): never {
   redirect(`${path}${path.includes("?") ? "&" : "?"}${q}`);
 }
 
-function edit(path: string, change: (doc: ConfigDoc) => void | string, saved?: string): Promise<never> {
-  return requireUser().then(() => done(path, updateConfig(change), saved));
+/**
+ * Apply a change and go back to `path`. A function path is read after the
+ * change, for pages named after what the change may rename (a broadcast's key).
+ */
+function edit(path: string | ((ok: boolean) => string), change: (doc: ConfigDoc) => void | string, saved?: string): Promise<never> {
+  return requireUser().then(() => {
+    const result = updateConfig(change);
+    return done(typeof path === "string" ? path : path(result.ok), result, saved);
+  });
 }
 
 /** Move item i of a list one step up or down (no-op at the ends). */
@@ -174,10 +181,13 @@ export async function moveTierRule(f: FormData) {
 
 export async function saveRegion(f: FormData) {
   const original = str(f, "original");
-  await edit("/regions", (doc) => {
+  const before = original ? `/regions/${original}` : "/regions";
+  let after = before;
+  await edit((ok) => (ok ? after : before), (doc) => {
     const fields = { key: str(f, "key"), name: str(f, "name"), rank: num(f, "rank"), pattern: str(f, "pattern") };
+    after = `/regions/${encodeURIComponent(fields.key)}`;
     if (!original) {
-      doc.regions.push({ ...fields, broadcasts: [] });
+      doc.regions.push({ ...fields, broadcasts: [], subregions: [] });
       return;
     }
     const r = doc.regions.find((x) => x.key === original);
@@ -195,7 +205,7 @@ export async function deleteRegion(f: FormData) {
     if (!r) return `Region ${key} no longer exists`;
     if (doc.eventOverrides.some((o) => o.region === key))
       return `Region ${key} is forced on an event override; change that override first`;
-    for (const b of r.broadcasts) retargetLiveKey(doc, b.liveKey, null);
+    for (const b of [...r.broadcasts, ...r.subregions.flatMap((s) => s.broadcasts)]) retargetLiveKey(doc, b.liveKey, null);
     doc.regions = doc.regions.filter((x) => x !== r);
   }, `Region ${key} deleted.`);
 }
@@ -204,31 +214,95 @@ export async function moveRegion(f: FormData) {
   await edit("/regions", (doc) => move(doc.regions, doc.regions.findIndex((r) => r.key === str(f, "original")), str(f, "dir")));
 }
 
-export async function saveBroadcast(f: FormData) {
+// sub-regions (/regions/[key])
+
+export async function saveSubregion(f: FormData) {
   const region = str(f, "region");
-  await edit("/regions", (doc) => {
+  const original = str(f, "original");
+  await edit(`/regions/${region}`, (doc) => {
     const r = doc.regions.find((x) => x.key === region);
     if (!r) return `Region ${region} no longer exists`;
-    return upsertFeed(doc, r.broadcasts, str(f, "original"), feedFields(f, doc, r.key));
-  }, str(f, "original") ? "1" : "Broadcast added. Tick it on the channels that should carry it.");
+    const fields = {
+      key: str(f, "key"),
+      name: str(f, "name"),
+      pattern: str(f, "pattern"),
+      useRegionBroadcasts: f.get("useRegionBroadcasts") === "on",
+    };
+    if (!original) {
+      r.subregions.push({ ...fields, broadcasts: [] });
+      return;
+    }
+    const s = r.subregions.find((x) => x.key === original);
+    if (!s) return `Sub-region ${original} no longer exists`;
+    Object.assign(s, fields);
+  }, original ? "1" : "Sub-region added. Its events no longer use the region's broadcasts unless you tick that option.");
+}
+
+export async function deleteSubregion(f: FormData) {
+  const region = str(f, "region");
+  const key = str(f, "original");
+  await edit(`/regions/${region}`, (doc) => {
+    const r = doc.regions.find((x) => x.key === region);
+    const s = r?.subregions.find((x) => x.key === key);
+    if (!r || !s) return `Sub-region ${key} no longer exists`;
+    for (const b of s.broadcasts) retargetLiveKey(doc, b.liveKey, null);
+    r.subregions = r.subregions.filter((x) => x !== s);
+  }, "Sub-region deleted: its events are region-wide again.");
+}
+
+export async function moveSubregion(f: FormData) {
+  const region = str(f, "region");
+  await edit(`/regions/${region}`, (doc) => {
+    const r = doc.regions.find((x) => x.key === region);
+    if (r) move(r.subregions, r.subregions.findIndex((s) => s.key === str(f, "original")), str(f, "dir"));
+  });
+}
+
+/** The broadcast list a form targets: a region's (region-wide events) or one of its sub-regions'. */
+function broadcastsOf(doc: ConfigDoc, f: FormData): { list: FeedConfig[]; keyBase: string } | string {
+  const region = str(f, "region");
+  const sub = str(f, "subregion");
+  const r = doc.regions.find((x) => x.key === region);
+  if (!r) return `Region ${region} no longer exists`;
+  if (!sub) return { list: r.broadcasts, keyBase: r.key };
+  const s = r.subregions.find((x) => x.key === sub);
+  if (!s) return `Sub-region ${sub} no longer exists`;
+  return { list: s.broadcasts, keyBase: s.key };
+}
+
+export async function saveBroadcast(f: FormData) {
+  const region = str(f, "region");
+  const original = str(f, "original");
+  const before = original ? `/broadcasts/${original}` : `/regions/${region}`;
+  let after = before;
+  await edit((ok) => (ok ? after : before), (doc) => {
+    const target = broadcastsOf(doc, f);
+    if (typeof target === "string") return target;
+    const next = feedFields(f, doc, target.keyBase);
+    const err = upsertFeed(doc, target.list, original, next);
+    if (!err) after = `/broadcasts/${next.liveKey}`;
+    return err;
+  }, original ? "1" : "Broadcast added. Set up its relay below, then tick it on the channels that should carry it.");
 }
 
 export async function deleteBroadcast(f: FormData) {
   const region = str(f, "region");
   const key = str(f, "original");
-  await edit("/regions", (doc) => {
-    const r = doc.regions.find((x) => x.key === region);
-    if (!r) return `Region ${region} no longer exists`;
-    r.broadcasts = r.broadcasts.filter((b) => b.liveKey !== key);
+  await edit(`/regions/${region}`, (doc) => {
+    const target = broadcastsOf(doc, f);
+    if (typeof target === "string") return target;
+    const i = target.list.findIndex((b) => b.liveKey === key);
+    if (i >= 0) target.list.splice(i, 1);
     retargetLiveKey(doc, key, null);
   }, "Broadcast deleted (and removed from the channels that carried it).");
 }
 
 export async function moveBroadcast(f: FormData) {
   const region = str(f, "region");
-  await edit("/regions", (doc) => {
-    const r = doc.regions.find((x) => x.key === region);
-    if (r) move(r.broadcasts, r.broadcasts.findIndex((b) => b.liveKey === str(f, "original")), str(f, "dir"));
+  await edit(`/regions/${region}`, (doc) => {
+    const target = broadcastsOf(doc, f);
+    if (typeof target !== "string")
+      move(target.list, target.list.findIndex((b) => b.liveKey === str(f, "original")), str(f, "dir"));
   });
 }
 
@@ -274,10 +348,16 @@ export async function clearOverride(f: FormData) {
 
 export async function saveExtraFeed(f: FormData) {
   const id = num(f, "event");
-  await edit(`/events/${id}`, (doc) => {
+  const original = str(f, "original");
+  const before = original ? `/broadcasts/${original}` : `/events/${id}`;
+  let after = before;
+  await edit((ok) => (ok ? after : before), (doc) => {
     const o = override(doc, id);
-    return upsertFeed(doc, o.extraFeeds, str(f, "original"), feedFields(f, doc, `EVENT_${id}`));
-  }, str(f, "original") ? "1" : "Extra feed added. Tick it on the channels that should carry it.");
+    const next = feedFields(f, doc, `EVENT_${id}`);
+    const err = upsertFeed(doc, o.extraFeeds, original, next);
+    if (!err) after = `/broadcasts/${next.liveKey}`;
+    return err;
+  }, original ? "1" : "Extra feed added. Set up its relay below, then tick it on the channels that should carry it.");
 }
 
 /**
@@ -354,7 +434,7 @@ export async function checkRelay(f: FormData) {
 async function relayForm(f: FormData) {
   await requireUser();
   const back = str(f, "back");
-  const page = /^\/(regions|events\/\d+)$/.test(back) ? back : "/regions";
+  const page = /^\/(broadcasts\/[A-Z][A-Z0-9_]*|regions|events\/\d+)$/.test(back) ? back : "/regions";
   const fail = (message: string) => done(page, { ok: false, errors: [message] });
 
   const doc = loadConfig();

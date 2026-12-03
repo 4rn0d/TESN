@@ -15,7 +15,9 @@ export function NavLink({ static: isStatic, ...props }: Props) {
 
 function Active(props: Omit<Props, "static">) {
   const path = usePathname();
-  const active = props.href === "/" ? path === "/" : path === props.href || path.startsWith(props.href + "/");
+  // a broadcast's own page belongs to Broadcasts
+  const here = path.startsWith("/broadcasts/") ? "/regions" : path;
+  const active = props.href === "/" ? here === "/" : here === props.href || here.startsWith(props.href + "/");
   return <Plain {...props} active={active} />;
 }
 

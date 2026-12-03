@@ -1,14 +1,13 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/dal";
 import { addChannel } from "@/config/actions";
 import { ROLE_OPTIONS } from "@/config/labels";
 import { loadConfig } from "@/config/store";
-import { Field, Flash, Grid, Loading, Page, Section, Select, Submit } from "../../ui";
+import { Badge, Disclosure, Field, Flash, Grid, List, ListRow, Loading, Page, Select, Submit } from "../../ui";
 
 export default function ChannelsPage({ searchParams }: PageProps<"/channels">) {
   return (
-    <Page title="Channels" intro="ErsatzTV channels TESN plans. Each has its own content pools and day grid.">
+    <Page title="Channels" intro="The ErsatzTV channels TESN plans. Open one for its live broadcasts, day grid and pools.">
       <Suspense fallback={<Loading />}>
         <Body searchParams={searchParams} />
       </Suspense>
@@ -24,38 +23,37 @@ async function Body({ searchParams }: Pick<PageProps<"/channels">, "searchParams
   return (
     <>
       <Flash saved={saved} error={error} />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <List empty="No channels yet.">
         {doc.channels.map((c) => (
-          <Link
+          <ListRow
             key={c.number}
             href={`/channels/${c.number}`}
-            className="rounded-xl border border-zinc-200 bg-white p-4 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-950"
-          >
-            <p className="font-semibold">
-              {c.number} · {c.name}
-            </p>
-            <p className="mt-1 text-sm text-zinc-500">
-              {c.role === "vct" ? "VCT channel" : "Main Event"} · feeds {c.liveKeys.join(", ") || "none"}
-            </p>
-            <p className="text-sm text-zinc-500">
-              {c.pools.length} pools · {c.dayparts.length} dayparts · {c.anchoredShows.length} anchored show(s)
-            </p>
-          </Link>
+            title={`${c.number} · ${c.name}`}
+            meta={`${c.liveKeys.length} live broadcast(s) · ${c.dayparts.length} dayparts · ${c.pools.length} pools · ${c.anchoredShows.length} anchored show(s)`}
+            badges={
+              <>
+                <Badge>{c.role === "vct" ? "VCT channel" : "Main Event"}</Badge>
+                {c.liveKeys.length === 0 && <Badge tone="warn">no live broadcast</Badge>}
+                {c.dayparts.length === 0 && <Badge tone="warn">empty day grid</Badge>}
+              </>
+            }
+          />
         ))}
-      </div>
-
-      <Section title="Add a channel" intro="Use the ErsatzTV channel number.">
-        <form action={addChannel} className="flex flex-col gap-3">
-          <Grid cols={3}>
-            <Field label="Number" name="number" placeholder="199" />
-            <Field label="Name" name="name" placeholder="TESN Lab" />
-            <Select label="Role" name="role" options={ROLE_OPTIONS} />
-          </Grid>
-          <div>
-            <Submit>Add channel</Submit>
-          </div>
-        </form>
-      </Section>
+      </List>
+      <List>
+        <Disclosure title="Add a channel" open={doc.channels.length === 0}>
+          <form action={addChannel} className="flex flex-col gap-3">
+            <Grid cols={3}>
+              <Field label="Number" name="number" placeholder="199" hint="The ErsatzTV channel number" />
+              <Field label="Name" name="name" placeholder="TESN Lab" />
+              <Select label="Role" name="role" options={ROLE_OPTIONS} />
+            </Grid>
+            <div>
+              <Submit>Add channel</Submit>
+            </div>
+          </form>
+        </Disclosure>
+      </List>
     </>
   );
 }
