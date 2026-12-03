@@ -17,3 +17,7 @@ services:
       - "${TESN_PORT:-8411}:3000"
     volumes:
       - ./data:/data
+      # ErsatzTV's Remote Streams library, so "Write remote stream" can add the
+      # relay YAMLs. Set Settings → Remote streams folder to /remote_streams.
+      # The container runs as uid 1000 (node): it needs write access here.
+      - /mnt/storage/media/esports/lolesports/remote_streams:/remote_streams

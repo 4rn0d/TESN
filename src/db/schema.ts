@@ -1,13 +1,145 @@
 import { sql } from "drizzle-orm";
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
-// P1 adds the config tables (event, feed, channel, pool, ...) from the build plan.
+// Grouped settings stored as JSON: "settings", "timing", "liveWatch",
+// "classification", "regions" (without their broadcasts)
+// (shapes in src/config/schema.ts).
 export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
   updatedAt: text("updated_at").notNull().default(now),
+});
+
+// ---- Config (edited in the UI, exported as YAML) --------------------------
+
+/** Manual corrections for one vlr event (everything else is classified automatically). */
+export const eventOverride = sqliteTable("event_override", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  position: integer("position").notNull(),
+  vlrEventId: integer("vlr_event_id").notNull().unique(),
+  ignore: integer("ignore", { mode: "boolean" }).notNull(),
+  title: text("title"),
+  tier: integer("tier"),
+  region: text("region"),
+});
+
+/**
+ * A live feed: an official broadcast of a region (regionKey set), or an extra
+ * feed of one event (overrideId set). Exactly one of the two is set.
+ */
+export const broadcast = sqliteTable("broadcast", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  regionKey: text("region_key"),
+  // set for a sub-region's broadcast (with its regionKey), e.g. "brazil"
+  subregionKey: text("subregion_key"),
+  overrideId: integer("override_id").references(() => eventOverride.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  liveKey: text("live_key").notNull().unique(),
+  suffix: text("suffix").notNull().default(""),
+  // official channel ids ("twitch.tv/valorant_emea"); "*" = catch-all
+  channels: text("channels", { mode: "json" }).notNull().$type<string[]>(),
+  twitch: text("twitch"),
+  language: text("language").notNull().default("en"),
+  relaySearch: text("relay_search"),
+  dispatcharrUuid: text("dispatcharr_uuid"),
+  remoteStreamYaml: text("remote_stream_yaml"),
+});
+
+// ---- Runtime (not config, not exported) -------------------------------------
+
+/** Events as last listed by vlrggapi /v2/events. */
+export const vlrEvent = sqliteTable("vlr_event", {
+  id: integer("id").primaryKey(), // vlr event id
+  title: text("title").notNull(),
+  status: text("status").notNull(), // ongoing | upcoming | completed
+  regionCode: text("region_code"), // vlr flag code: us, eu, kr… (informational)
+  dates: text("dates"),
+  url: text("url"),
+  firstSeen: text("first_seen").notNull().default(now),
+  lastSeen: text("last_seen").notNull().default(now),
+});
+
+/**
+ * Matches of the events TESN carries (/v2/events/matches), plus their stream
+ * list from the light details call. Team names only: scores are never stored.
+ */
+export const vlrMatch = sqliteTable("vlr_match", {
+  id: text("id").primaryKey(), // vlr match id
+  eventId: integer("event_id").notNull(),
+  timestamp: text("timestamp"), // "YYYY-MM-DD HH:MM:SS" UTC, as vlrggapi gives it
+  series: text("series").notNull().default(""),
+  team1: text("team1").notNull(),
+  team2: text("team2").notNull(),
+  status: text("status").notNull(),
+  listedAt: text("listed_at").notNull(),
+  // details: null until fetched; [] = fetched, none listed yet (TBD matchup)
+  streams: text("streams", { mode: "json" }).$type<string[]>(),
+  bestOf: integer("best_of"),
+  detailsAt: text("details_at"),
+  detailsError: text("details_error"),
+});
+
+export const channel = sqliteTable("channel", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  position: integer("position").notNull(),
+  number: text("number").notNull().unique(),
+  name: text("name").notNull(),
+  role: text("role", { enum: ["vct", "main_event"] }).notNull(),
+  liveKeys: text("live_keys", { mode: "json" }).notNull().$type<string[]>(),
+});
+
+export const pool = sqliteTable(
+  "pool",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    channelId: integer("channel_id")
+      .notNull()
+      .references(() => channel.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    key: text("key").notNull(),
+    kind: text("kind", { enum: ["search", "collection"] }).notNull(),
+    query: text("query").notNull(),
+    order: text("order", { enum: ["shuffle", "chronological"] }).notNull(),
+  },
+  (t) => [uniqueIndex("pool_channel_key").on(t.channelId, t.key)],
+);
+
+export const daypart = sqliteTable("daypart", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  channelId: integer("channel_id")
+    .notNull()
+    .references(() => channel.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  startHour: integer("start_hour").notNull(),
+  endHour: integer("end_hour").notNull(),
+  label: text("label").notNull(),
+  poolKey: text("pool_key").notNull(),
+  fallbackKey: text("fallback_key").notNull(),
+});
+
+export const anchoredShow = sqliteTable("anchored_show", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  channelId: integer("channel_id")
+    .notNull()
+    .references(() => channel.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  poolKey: text("pool_key").notNull(),
+  time: text("time").notNull(),
+  slidesAfterLive: integer("slides_after_live", { mode: "boolean" }).notNull(),
+});
+
+export const graphicsPreset = sqliteTable("graphics_preset", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  position: integer("position").notNull(),
+  name: text("name").notNull().unique(),
+  when: text("when", { enum: ["postgame", "live", "always"] }).notNull(),
+  elements: text("elements", { mode: "json" }).notNull().$type<string[]>(),
+  variables: text("variables", { mode: "json" }).notNull().$type<Record<string, string>>(),
+  options: text("options", { mode: "json" })
+    .notNull()
+    .$type<Record<string, string | number | boolean>>(),
 });
 
 // Login is method-agnostic: password today, OIDC later (optional, configurable).

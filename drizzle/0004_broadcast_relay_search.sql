@@ -1,0 +1,1 @@
+ALTER TABLE `broadcast` ADD `relay_search` text;

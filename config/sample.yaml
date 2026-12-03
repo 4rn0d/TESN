@@ -1,0 +1,263 @@
+# Sample TESN Control config (the VCT setup the app was built from).
+# Hostnames are placeholders: change them under Settings after importing.
+# Events are not listed: they are discovered in vlrggapi and classified by
+# the rules below. eventOverrides only holds manual corrections.
+version: 2
+settings:
+  vlrApiUrl: http://vlrggapi.lan:3002
+  ersatztvUrl: http://ersatztv.lan:8409
+  ersatztvApiKeyPath: /config/api-secrets.json
+  dispatcharrUrl: http://dispatcharr.lan:9191
+  remoteStreamsDir: /remote_streams
+  timezone: America/Toronto
+timing:
+  preshowMinutes: 30
+  boMinutes:
+    "1": 60
+    "3": 150
+    "5": 210
+  overrunBufferMinutes: 60
+  recapMinutes: 30
+liveWatch:
+  offlineChecks: 2
+  minLiveMinutes: 45
+classification:
+  include: ^(VCT \d{4}:|Valorant (Masters|Champions)\b)
+  minLiveTier: 4
+  tierRules:
+    - pattern: Qualifier Playoffs
+      tier: 4
+    - pattern: Last Chance
+      tier: 4
+    - pattern: LATAM Final
+      tier: 4
+    - pattern: Qualifier
+      tier: 5
+    - pattern: \bKickoff\b
+      tier: 3
+    - pattern: \bCups?\b
+      tier: 3
+    - pattern: \bMasters\b
+      tier: 2
+    - pattern: \bChampions\b
+      tier: 1
+regions:
+  - key: international
+    name: International
+    rank: 0
+    pattern: \b(Masters|Champions)\b
+    subregions: []
+    broadcasts: []
+  - key: americas
+    name: Americas
+    rank: 1
+    pattern: \bAmericas?\b
+    subregions:
+      - key: na
+        name: North America
+        pattern: \bNorth America\b|\bNA\b
+        useRegionBroadcasts: true
+        broadcasts: []
+      - key: latam
+        name: LATAM
+        pattern: \bLATAM\b|\bLatin America\b
+        useRegionBroadcasts: false
+        broadcasts: []
+      - key: brazil
+        name: Brazil
+        pattern: \bBrazil\b|\bBrasil\b
+        useRegionBroadcasts: false
+        broadcasts: []
+    broadcasts:
+      - liveKey: LIVE_AMERICAS
+        suffix: ""
+        channels:
+          - twitch.tv/valorant_americas
+          - youtube.com/@valorant_americas
+        twitch: valorant_americas
+        language: en
+        relaySearch: library_id:24 AND title:"VCT Americas"
+        dispatcharrUuid: null
+        remoteStreamYaml: null
+  - key: emea
+    name: EMEA
+    rank: 2
+    pattern: \bEMEA\b
+    subregions: []
+    broadcasts:
+      - liveKey: LIVE_EMEA
+        suffix: ""
+        channels:
+          - twitch.tv/valorant_emea
+          - youtube.com/@vctemea
+        twitch: valorant_emea
+        language: en
+        relaySearch: null
+        dispatcharrUuid: null
+        remoteStreamYaml: null
+  - key: pacific
+    name: Pacific
+    rank: 3
+    pattern: \bPacific\b
+    subregions: []
+    broadcasts: []
+  - key: china
+    name: China
+    rank: 4
+    pattern: \bChina\b
+    subregions: []
+    broadcasts: []
+eventOverrides:
+  - vlrEventId: 3179
+    ignore: false
+    title: VCT Americas · NA Qualifier
+    tier: null
+    region: null
+    extraFeeds:
+      - liveKey: LIVE_REDBULL
+        suffix: " · Red Bull"
+        channels:
+          - twitch.tv/redbull
+          - "*"
+        twitch: redbull
+        language: en
+        relaySearch: library_id:24 AND title:"Red Bull Feed"
+        dispatcharrUuid: null
+        remoteStreamYaml: null
+channels:
+  - number: "101"
+    name: TESN Main Event
+    role: main_event
+    liveKeys:
+      - LIVE_AMERICAS
+      - LIVE_REDBULL
+    pools:
+      - key: RECAP
+        kind: search
+        query: library_name:"VCT Highlights" AND released_inthelast:"2 days"
+        order: shuffle
+      - key: SHOWS
+        kind: search
+        query: library_name:"Studio - Vodfathers" OR library_name:"Studio - Airen" OR library_name:"Studio - Thinking Mans Valorant"
+        order: shuffle
+      - key: REPLAY
+        kind: search
+        query: library_name:"VCT Matches" OR (library_name:"VCT Classics" AND title:"FULL MATCH")
+        order: shuffle
+      - key: OVERNIGHT
+        kind: search
+        query: library_name:"VCT Classics" OR library_name:"VCT Highlights"
+        order: shuffle
+      - key: FILLER
+        kind: search
+        query: library_id:18
+        order: shuffle
+    dayparts:
+      - start: 6
+        end: 12
+        label: MORNING
+        pool: RECAP
+        fallback: OVERNIGHT
+      - start: 12
+        end: 17
+        label: SHOWS
+        pool: SHOWS
+        fallback: OVERNIGHT
+      - start: 17
+        end: 19
+        label: REPLAY
+        pool: REPLAY
+        fallback: OVERNIGHT
+      - start: 19
+        end: 23
+        label: SHOWS
+        pool: SHOWS
+        fallback: OVERNIGHT
+      - start: 23
+        end: 30
+        label: OVERNIGHT
+        pool: OVERNIGHT
+        fallback: SHOWS
+    anchoredShows: []
+  - number: "102"
+    name: TESN VCT
+    role: vct
+    liveKeys:
+      - LIVE_AMERICAS
+    pools:
+      - key: RECAP
+        kind: search
+        query: library_name:"VCT Highlights" AND released_inthelast:"2 days"
+        order: shuffle
+      - key: SHOWS
+        kind: search
+        query: library_name:"Studio - Plat Chat" OR library_name:"Studio - Vodfathers" OR library_name:"Studio - Airen" OR library_name:"Studio - Thinking Mans Valorant"
+        order: shuffle
+      - key: SHOWS_NEW
+        kind: search
+        query: (library_name:"Studio - Plat Chat" OR library_name:"Studio - Vodfathers" OR library_name:"Studio - Airen" OR library_name:"Studio - Thinking Mans Valorant") AND released_inthelast:"7 days"
+        order: shuffle
+      - key: PLATCHAT
+        kind: search
+        query: library_name:"Studio - Plat Chat"
+        order: chronological
+      - key: REPLAY
+        kind: search
+        query: library_name:"VCT Matches" OR (library_name:"VCT Classics" AND title:"FULL MATCH")
+        order: shuffle
+      - key: OVERNIGHT
+        kind: search
+        query: library_name:"VCT Classics" OR library_name:"VCT Highlights"
+        order: shuffle
+      - key: FILLER
+        kind: search
+        query: library_id:18
+        order: shuffle
+    dayparts:
+      - start: 6
+        end: 12
+        label: MORNING
+        pool: RECAP
+        fallback: SHOWS
+      - start: 12
+        end: 17
+        label: SHOWS
+        pool: SHOWS
+        fallback: OVERNIGHT
+      - start: 17
+        end: 19
+        label: REPLAY
+        pool: REPLAY
+        fallback: OVERNIGHT
+      - start: 19
+        end: 21
+        label: SHOWS
+        pool: SHOWS
+        fallback: OVERNIGHT
+      - start: 21
+        end: 23
+        label: SHOWS_NEW
+        pool: SHOWS_NEW
+        fallback: SHOWS
+      - start: 23
+        end: 30
+        label: OVERNIGHT
+        pool: OVERNIGHT
+        fallback: SHOWS
+    anchoredShows:
+      - pool: PLATCHAT
+        time: 19:00
+        slidesAfterLive: true
+graphics:
+  - name: Post Game results
+    when: postgame
+    elements:
+      - image/tesn_results_bar.yml
+      - text/tesn_results_label.yml
+      - text/tesn_results.yml
+    variables:
+      label: TODAY'S RESULTS
+    options:
+      maxResults: 5
+      separator: "   ·   "
+      maxRefresh: 3
