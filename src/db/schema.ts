@@ -61,6 +61,26 @@ export const vlrEvent = sqliteTable("vlr_event", {
   lastSeen: text("last_seen").notNull().default(now),
 });
 
+/**
+ * Matches of the events TESN carries (/v2/events/matches), plus their stream
+ * list from the light details call. Team names only: scores are never stored.
+ */
+export const vlrMatch = sqliteTable("vlr_match", {
+  id: text("id").primaryKey(), // vlr match id
+  eventId: integer("event_id").notNull(),
+  timestamp: text("timestamp"), // "YYYY-MM-DD HH:MM:SS" UTC, as vlrggapi gives it
+  series: text("series").notNull().default(""),
+  team1: text("team1").notNull(),
+  team2: text("team2").notNull(),
+  status: text("status").notNull(),
+  listedAt: text("listed_at").notNull(),
+  // details: null until fetched; [] = fetched, none listed yet (TBD matchup)
+  streams: text("streams", { mode: "json" }).$type<string[]>(),
+  bestOf: integer("best_of"),
+  detailsAt: text("details_at"),
+  detailsError: text("details_error"),
+});
+
 export const channel = sqliteTable("channel", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   position: integer("position").notNull(),

@@ -1,0 +1,1102 @@
+{
+ "capturedAt": "2026-12-03T04:55:40.264Z",
+ "events": [
+  {
+   "id": 3251,
+   "title": "Valorant Radiant International Invitational 2026",
+   "status": "upcoming",
+   "regionCode": "cn",
+   "dates": "Dec 5—12",
+   "url": "https://www.vlr.gg/event/3251/valorant-radiant-international-invitational-2026"
+  },
+  {
+   "id": 3249,
+   "title": "RIVALS LEAGUE 2026: Season 2",
+   "status": "upcoming",
+   "regionCode": "se",
+   "dates": "Jan 9—10",
+   "url": "https://www.vlr.gg/event/3249/rivals-league-2026-season-2"
+  },
+  {
+   "id": 3247,
+   "title": "TESFED Turkish Cup 2026",
+   "status": "upcoming",
+   "regionCode": "tr",
+   "dates": "Dec 5—27",
+   "url": "https://www.vlr.gg/event/3247/tesfed-turkish-cup-2026"
+  },
+  {
+   "id": 3243,
+   "title": "Colors Cup 2026",
+   "status": "upcoming",
+   "regionCode": "de",
+   "dates": "Dec 11—12",
+   "url": "https://www.vlr.gg/event/3243/colors-cup-2026"
+  },
+  {
+   "id": 3236,
+   "title": "VCT 2027: Pacific Kickoff - Last Chance",
+   "status": "upcoming",
+   "regionCode": "un",
+   "dates": "Dec 17—20",
+   "url": "https://www.vlr.gg/event/3236/vct-2027-pacific-kickoff-last-chance"
+  },
+  {
+   "id": 3233,
+   "title": "VCT 2027: EMEA Kickoff - Europe Qualifier Playoffs",
+   "status": "ongoing",
+   "regionCode": "eu",
+   "dates": "Nov 25—Dec 5",
+   "url": "https://www.vlr.gg/event/3233/vct-2027-emea-kickoff-europe-qualifier-playoffs"
+  },
+  {
+   "id": 3219,
+   "title": "China National Tournament Season 7: Finals",
+   "status": "ongoing",
+   "regionCode": "cn",
+   "dates": "Nov 30—Dec 20",
+   "url": "https://www.vlr.gg/event/3219/china-national-tournament-season-7-finals"
+  },
+  {
+   "id": 3211,
+   "title": "VCT 2027: Pacific Kickoff - Korea Qualifier",
+   "status": "ongoing",
+   "regionCode": "kr",
+   "dates": "Nov 24—Dec 6",
+   "url": "https://www.vlr.gg/event/3211/vct-2027-pacific-kickoff-korea-qualifier"
+  },
+  {
+   "id": 3210,
+   "title": "VCT 2027: Pacific Kickoff - Japan Qualifier",
+   "status": "ongoing",
+   "regionCode": "jp",
+   "dates": "Nov 21—Dec 12",
+   "url": "https://www.vlr.gg/event/3210/vct-2027-pacific-kickoff-japan-qualifier"
+  },
+  {
+   "id": 3209,
+   "title": "VCT 2027: Pacific Kickoff - Thailand Qualifier 2",
+   "status": "ongoing",
+   "regionCode": "th",
+   "dates": "Dec 1—5",
+   "url": "https://www.vlr.gg/event/3209/vct-2027-pacific-kickoff-thailand-qualifier-2"
+  },
+  {
+   "id": 3208,
+   "title": "VCT 2027: Pacific Kickoff - Southeast Asia Qualifier 2",
+   "status": "ongoing",
+   "regionCode": "un",
+   "dates": "Nov 30—Dec 5",
+   "url": "https://www.vlr.gg/event/3208/vct-2027-pacific-kickoff-southeast-asia-qualifier-2"
+  },
+  {
+   "id": 3207,
+   "title": "VCT 2027: Pacific Kickoff - SEA Qualifier Playoffs",
+   "status": "upcoming",
+   "regionCode": "un",
+   "dates": "Dec 7—13",
+   "url": "https://www.vlr.gg/event/3207/vct-2027-pacific-kickoff-sea-qualifier-playoffs"
+  },
+  {
+   "id": 3204,
+   "title": "VCT 2027: Pacific Kickoff - Indonesia Qualifier",
+   "status": "ongoing",
+   "regionCode": "id",
+   "dates": "Dec 1—5",
+   "url": "https://www.vlr.gg/event/3204/vct-2027-pacific-kickoff-indonesia-qualifier"
+  },
+  {
+   "id": 3193,
+   "title": "VCT 2027: Pacific Cups 2",
+   "status": "upcoming",
+   "regionCode": "jp",
+   "dates": "Aug 11—29",
+   "url": "https://www.vlr.gg/event/3193/vct-2027-pacific-cups-2"
+  },
+  {
+   "id": 3192,
+   "title": "VCT 2027: Pacific Cups 1",
+   "status": "upcoming",
+   "regionCode": "ph",
+   "dates": "May 6—23",
+   "url": "https://www.vlr.gg/event/3192/vct-2027-pacific-cups-1"
+  },
+  {
+   "id": 3188,
+   "title": "VCT 2027: America Kickoff - LATAM Final",
+   "status": "upcoming",
+   "regionCode": "un",
+   "dates": null,
+   "url": "https://www.vlr.gg/event/3188/vct-2027-america-kickoff-latam-final"
+  },
+  {
+   "id": 3185,
+   "title": "VCT 2027: America Kickoff - LATAM South Qualifier Playoffs",
+   "status": "ongoing",
+   "regionCode": "un",
+   "dates": "Nov 21—Dec 6",
+   "url": "https://www.vlr.gg/event/3185/vct-2027-america-kickoff-latam-south-qualifier-playoffs"
+  },
+  {
+   "id": 3184,
+   "title": "VCT 2027: America Kickoff - LATAM North Qualifier Playoffs",
+   "status": "ongoing",
+   "regionCode": "un",
+   "dates": "Nov 20—Dec 6",
+   "url": "https://www.vlr.gg/event/3184/vct-2027-america-kickoff-latam-north-qualifier-playoffs"
+  },
+  {
+   "id": 3183,
+   "title": "VCT 2027: America Kickoff - Brazil Qualifier Playoffs",
+   "status": "ongoing",
+   "regionCode": "br",
+   "dates": "Nov 20—Dec 6",
+   "url": "https://www.vlr.gg/event/3183/vct-2027-america-kickoff-brazil-qualifier-playoffs"
+  },
+  {
+   "id": 3182,
+   "title": "VCT 2027: China Kickoff",
+   "status": "upcoming",
+   "regionCode": "cn",
+   "dates": "Jan 1—Feb 27",
+   "url": "https://www.vlr.gg/event/3182/vct-2027-china-kickoff"
+  },
+  {
+   "id": 3181,
+   "title": "VCT 2027: Pacific Kickoff",
+   "status": "upcoming",
+   "regionCode": "th",
+   "dates": "Jan 11—31",
+   "url": "https://www.vlr.gg/event/3181/vct-2027-pacific-kickoff"
+  },
+  {
+   "id": 3180,
+   "title": "VCT 2027: America Kickoff - Last Chance Qualifier",
+   "status": "upcoming",
+   "regionCode": "br",
+   "dates": "Dec 17—18",
+   "url": "https://www.vlr.gg/event/3180/vct-2027-america-kickoff-last-chance-qualifier"
+  },
+  {
+   "id": 3179,
+   "title": "VCT 2027: America Kickoff - North America Qualifier Playoffs",
+   "status": "ongoing",
+   "regionCode": "us",
+   "dates": "Nov 20—Dec 6",
+   "url": "https://www.vlr.gg/event/3179/vct-2027-america-kickoff-north-america-qualifier-playoffs"
+  },
+  {
+   "id": 3178,
+   "title": "VCT 2027: Americas Kickoff",
+   "status": "upcoming",
+   "regionCode": "br",
+   "dates": "Jan 3—Feb 26",
+   "url": "https://www.vlr.gg/event/3178/vct-2027-americas-kickoff"
+  },
+  {
+   "id": 3177,
+   "title": "VCT 2027: EMEA Kickoff - Türkiye Qualifier",
+   "status": "ongoing",
+   "regionCode": "tr",
+   "dates": "Nov 10—Dec 6",
+   "url": "https://www.vlr.gg/event/3177/vct-2027-emea-kickoff-t-rkiye-qualifier"
+  },
+  {
+   "id": 3176,
+   "title": "VCT 2027: EMEA Kickoff",
+   "status": "upcoming",
+   "regionCode": "un",
+   "dates": "Jan 2—Feb 26",
+   "url": "https://www.vlr.gg/event/3176/vct-2027-emea-kickoff"
+  },
+  {
+   "id": 3167,
+   "title": "VCT 2027: EMEA Kickoff - MENA Qualifier",
+   "status": "ongoing",
+   "regionCode": "un",
+   "dates": "Nov 9—Dec 6",
+   "url": "https://www.vlr.gg/event/3167/vct-2027-emea-kickoff-mena-qualifier"
+  },
+  {
+   "id": 3163,
+   "title": "Valorant Champions 2027",
+   "status": "upcoming",
+   "regionCode": "us",
+   "dates": "Sep 15—Oct 10",
+   "url": "https://www.vlr.gg/event/3163/valorant-champions-2027"
+  },
+  {
+   "id": 3162,
+   "title": "Valorant Masters Valencia 2027",
+   "status": "upcoming",
+   "regionCode": "es",
+   "dates": "Jun 5—20",
+   "url": "https://www.vlr.gg/event/3162/valorant-masters-valencia-2027"
+  },
+  {
+   "id": 3161,
+   "title": "Valorant Masters Seoul 2027",
+   "status": "upcoming",
+   "regionCode": "kr",
+   "dates": "Feb 19—Mar 7",
+   "url": "https://www.vlr.gg/event/3161/valorant-masters-seoul-2027"
+  },
+  {
+   "id": 3154,
+   "title": "EVC 2026: Elite UK League",
+   "status": "ongoing",
+   "regionCode": "gb",
+   "dates": "Oct 12—Dec 19",
+   "url": "https://www.vlr.gg/event/3154/evc-2026-elite-uk-league"
+  },
+  {
+   "id": 3132,
+   "title": "Spike Series 2026: Convergence EMEA - Türkiye",
+   "status": "ongoing",
+   "regionCode": "tr",
+   "dates": "Oct 19—Dec 18",
+   "url": "https://www.vlr.gg/event/3132/spike-series-2026-convergence-emea-t-rkiye"
+  },
+  {
+   "id": 3130,
+   "title": "Spike Series 2026: Convergence EMEA - IBIT",
+   "status": "ongoing",
+   "regionCode": "es",
+   "dates": "Oct 22—Dec 13",
+   "url": "https://www.vlr.gg/event/3130/spike-series-2026-convergence-emea-ibit"
+  },
+  {
+   "id": 3128,
+   "title": "Kaizen Valorant Championship Season 1: Division 1",
+   "status": "ongoing",
+   "regionCode": "dz",
+   "dates": "Sep 12—Dec 24",
+   "url": "https://www.vlr.gg/event/3128/kaizen-valorant-championship-season-1-division-1"
+  },
+  {
+   "id": 3126,
+   "title": "Spike Series 2026: Convergence EMEA - France",
+   "status": "ongoing",
+   "regionCode": "fr",
+   "dates": "Oct 18—Dec 18",
+   "url": "https://www.vlr.gg/event/3126/spike-series-2026-convergence-emea-france"
+  },
+  {
+   "id": 3124,
+   "title": "Spike Series 2026: Convergence EMEA - DACH",
+   "status": "ongoing",
+   "regionCode": "de",
+   "dates": "Oct 18—Dec 13",
+   "url": "https://www.vlr.gg/event/3124/spike-series-2026-convergence-emea-dach"
+  },
+  {
+   "id": 3122,
+   "title": "Project Blender 2026",
+   "status": "ongoing",
+   "regionCode": "fr",
+   "dates": "Oct 3—Dec 20",
+   "url": "https://www.vlr.gg/event/3122/project-blender-2026"
+  },
+  {
+   "id": 3121,
+   "title": "Red Bull Home Ground 2026",
+   "status": "upcoming",
+   "regionCode": "us",
+   "dates": "Dec 10—14",
+   "url": "https://www.vlr.gg/event/3121/red-bull-home-ground-2026"
+  },
+  {
+   "id": 3008,
+   "title": "Esports Nations Cup 2027",
+   "status": "upcoming",
+   "regionCode": "sa",
+   "dates": null,
+   "url": "https://www.vlr.gg/event/3008/esports-nations-cup-2027"
+  }
+ ],
+ "matches": [
+  {
+   "id": "791679",
+   "eventId": 3179,
+   "timestamp": "2026-11-20 22:00:00",
+   "series": "Round 1 (0-0)",
+   "team1": "Cloud9",
+   "team2": "counterfeit",
+   "status": "Completed"
+  },
+  {
+   "id": "791680",
+   "eventId": 3179,
+   "timestamp": "2026-11-20 22:00:00",
+   "series": "Round 1 (0-0)",
+   "team1": "ENVY",
+   "team2": "Yellow Dragon Gaming",
+   "status": "Completed"
+  },
+  {
+   "id": "791681",
+   "eventId": 3179,
+   "timestamp": "2026-11-20 22:00:00",
+   "series": "Round 1 (0-0)",
+   "team1": "YFP",
+   "team2": "Wildcard",
+   "status": "Completed"
+  },
+  {
+   "id": "791682",
+   "eventId": 3179,
+   "timestamp": "2026-11-20 22:00:00",
+   "series": "Round 1 (0-0)",
+   "team1": "QoR",
+   "team2": "Oafs",
+   "status": "Completed"
+  },
+  {
+   "id": "791684",
+   "eventId": 3179,
+   "timestamp": "2026-11-21 00:00:00",
+   "series": "Round 1 (0-0)",
+   "team1": "Shopify Rebellion Black",
+   "team2": "Xora Esports",
+   "status": "Completed"
+  },
+  {
+   "id": "791686",
+   "eventId": 3179,
+   "timestamp": "2026-11-21 00:00:00",
+   "series": "Round 1 (0-0)",
+   "team1": "Shopify Rebellion Gold",
+   "team2": "Maryville University",
+   "status": "Completed"
+  },
+  {
+   "id": "791683",
+   "eventId": 3179,
+   "timestamp": "2026-11-21 00:30:00",
+   "series": "Round 1 (0-0)",
+   "team1": "FlyQuest",
+   "team2": "Masterclass",
+   "status": "Completed"
+  },
+  {
+   "id": "791685",
+   "eventId": 3179,
+   "timestamp": "2026-11-21 01:30:00",
+   "series": "Round 1 (0-0)",
+   "team1": "SaD Esports",
+   "team2": "Winthrop University",
+   "status": "Completed"
+  },
+  {
+   "id": "792903",
+   "eventId": 3179,
+   "timestamp": "2026-11-21 22:00:00",
+   "series": "Round 2 (1-0)",
+   "team1": "Winthrop University",
+   "team2": "YFP",
+   "status": "Completed"
+  },
+  {
+   "id": "792904",
+   "eventId": 3179,
+   "timestamp": "2026-11-21 22:00:00",
+   "series": "Round 2 (1-0)",
+   "team1": "FlyQuest",
+   "team2": "ENVY",
+   "status": "Completed"
+  },
+  {
+   "id": "792905",
+   "eventId": 3179,
+   "timestamp": "2026-11-21 22:00:00",
+   "series": "Round 2 (0-1)",
+   "team1": "Yellow Dragon Gaming",
+   "team2": "Wildcard",
+   "status": "Completed"
+  },
+  {
+   "id": "792906",
+   "eventId": 3179,
+   "timestamp": "2026-11-21 22:00:00",
+   "series": "Round 2 (0-1)",
+   "team1": "QoR",
+   "team2": "Shopify Rebellion Gold",
+   "status": "Completed"
+  },
+  {
+   "id": "792910",
+   "eventId": 3179,
+   "timestamp": "2026-11-22 00:40:00",
+   "series": "Round 2 (0-1)",
+   "team1": "Xora Esports",
+   "team2": "SaD Esports",
+   "status": "Completed"
+  },
+  {
+   "id": "792907",
+   "eventId": 3179,
+   "timestamp": "2026-11-22 00:45:00",
+   "series": "Round 2 (1-0)",
+   "team1": "Oafs",
+   "team2": "Shopify Rebellion Black",
+   "status": "Completed"
+  },
+  {
+   "id": "792908",
+   "eventId": 3179,
+   "timestamp": "2026-11-22 01:00:00",
+   "series": "Round 2 (1-0)",
+   "team1": "Cloud9",
+   "team2": "Maryville University",
+   "status": "Completed"
+  },
+  {
+   "id": "792909",
+   "eventId": 3179,
+   "timestamp": "2026-11-22 01:30:00",
+   "series": "Round 2 (0-1)",
+   "team1": "Masterclass",
+   "team2": "counterfeit",
+   "status": "Completed"
+  },
+  {
+   "id": "793333",
+   "eventId": 3179,
+   "timestamp": "2026-11-22 22:00:00",
+   "series": "Round 3 (1-1)",
+   "team1": "counterfeit",
+   "team2": "FlyQuest",
+   "status": "Completed"
+  },
+  {
+   "id": "793334",
+   "eventId": 3179,
+   "timestamp": "2026-11-22 22:00:00",
+   "series": "Round 3 (1-1)",
+   "team1": "Wildcard",
+   "team2": "Winthrop University",
+   "status": "Completed"
+  },
+  {
+   "id": "793336",
+   "eventId": 3179,
+   "timestamp": "2026-11-23 00:00:00",
+   "series": "Round 3 (1-1)",
+   "team1": "Oafs",
+   "team2": "SaD Esports",
+   "status": "Completed"
+  },
+  {
+   "id": "793335",
+   "eventId": 3179,
+   "timestamp": "2026-11-23 00:25:00",
+   "series": "Round 3 (1-1)",
+   "team1": "Maryville University",
+   "team2": "QoR",
+   "status": "Completed"
+  },
+  {
+   "id": "793735",
+   "eventId": 3179,
+   "timestamp": "2026-12-01 22:00:00",
+   "series": "Upper Quarterfinals",
+   "team1": "Cloud9",
+   "team2": "QoR",
+   "status": "Completed"
+  },
+  {
+   "id": "793736",
+   "eventId": 3179,
+   "timestamp": "2026-12-01 22:00:00",
+   "series": "Upper Quarterfinals",
+   "team1": "YFP",
+   "team2": "Oafs",
+   "status": "Completed"
+  },
+  {
+   "id": "793738",
+   "eventId": 3179,
+   "timestamp": "2026-12-02 00:15:00",
+   "series": "Upper Quarterfinals",
+   "team1": "Shopify Rebellion Black",
+   "team2": "counterfeit",
+   "status": "Completed"
+  },
+  {
+   "id": "793737",
+   "eventId": 3179,
+   "timestamp": "2026-12-02 00:30:00",
+   "series": "Upper Quarterfinals",
+   "team1": "ENVY",
+   "team2": "Wildcard",
+   "status": "Completed"
+  },
+  {
+   "id": "793739",
+   "eventId": 3179,
+   "timestamp": "2026-12-02 22:00:00",
+   "series": "Upper Semifinals",
+   "team1": "Cloud9",
+   "team2": "YFP",
+   "status": "Completed"
+  },
+  {
+   "id": "793743",
+   "eventId": 3179,
+   "timestamp": "2026-12-02 22:00:00",
+   "series": "Lower Round 1",
+   "team1": "QoR",
+   "team2": "Oafs",
+   "status": "Completed"
+  },
+  {
+   "id": "793740",
+   "eventId": 3179,
+   "timestamp": "2026-12-03 01:25:00",
+   "series": "Upper Semifinals",
+   "team1": "ENVY",
+   "team2": "counterfeit",
+   "status": "Completed"
+  },
+  {
+   "id": "793744",
+   "eventId": 3179,
+   "timestamp": "2026-12-03 01:30:00",
+   "series": "Lower Round 1",
+   "team1": "Wildcard",
+   "team2": "Shopify Rebellion Black",
+   "status": "Completed"
+  },
+  {
+   "id": "793746",
+   "eventId": 3179,
+   "timestamp": "2026-12-03 22:00:00",
+   "series": "Lower Round 2",
+   "team1": "Cloud9",
+   "team2": "Shopify Rebellion Black",
+   "status": "Upcoming"
+  },
+  {
+   "id": "793745",
+   "eventId": 3179,
+   "timestamp": "2026-12-04 00:30:00",
+   "series": "Lower Round 2",
+   "team1": "counterfeit",
+   "team2": "Oafs",
+   "status": "Upcoming"
+  },
+  {
+   "id": "793741",
+   "eventId": 3179,
+   "timestamp": "2026-12-04 22:00:00",
+   "series": "Upper Final",
+   "team1": "YFP",
+   "team2": "ENVY",
+   "status": "Upcoming"
+  },
+  {
+   "id": "793747",
+   "eventId": 3179,
+   "timestamp": "2026-12-05 00:30:00",
+   "series": "Lower Round 3",
+   "team1": "TBD",
+   "team2": "TBD",
+   "status": "Upcoming"
+  },
+  {
+   "id": "793748",
+   "eventId": 3179,
+   "timestamp": "2026-12-05 22:00:00",
+   "series": "Lower Final",
+   "team1": "TBD",
+   "team2": "TBD",
+   "status": "Upcoming"
+  },
+  {
+   "id": "793742",
+   "eventId": 3179,
+   "timestamp": "2026-12-06 22:00:00",
+   "series": "Grand Final",
+   "team1": "TBD",
+   "team2": "TBD",
+   "status": "Upcoming"
+  },
+  {
+   "id": "794016",
+   "eventId": 3233,
+   "timestamp": "2026-11-25 16:00:00",
+   "series": "Round 1 (0-0)",
+   "team1": "UCAM Esports Club",
+   "team2": "CGN Esports",
+   "status": "Completed"
+  },
+  {
+   "id": "794017",
+   "eventId": 3233,
+   "timestamp": "2026-11-25 16:00:00",
+   "series": "Round 1 (0-0)",
+   "team1": "Natus Vincere Junior",
+   "team2": "Aurora Gaming",
+   "status": "Completed"
+  },
+  {
+   "id": "794018",
+   "eventId": 3233,
+   "timestamp": "2026-11-25 16:00:00",
+   "series": "Round 1 (0-0)",
+   "team1": "Mandatory",
+   "team2": "Barça eSports",
+   "status": "Completed"
+  },
+  {
+   "id": "794019",
+   "eventId": 3233,
+   "timestamp": "2026-11-25 16:00:00",
+   "series": "Round 1 (0-0)",
+   "team1": "GIANTX",
+   "team2": "Pixel Lumina",
+   "status": "Completed"
+  },
+  {
+   "id": "794020",
+   "eventId": 3233,
+   "timestamp": "2026-11-25 18:30:00",
+   "series": "Round 1 (0-0)",
+   "team1": "Eintracht Frankfurt",
+   "team2": "F9 EICAR",
+   "status": "Completed"
+  },
+  {
+   "id": "794021",
+   "eventId": 3233,
+   "timestamp": "2026-11-25 18:30:00",
+   "series": "Round 1 (0-0)",
+   "team1": "Enterprise Esports",
+   "team2": "xXxMasterProMegaTeamxXx",
+   "status": "Completed"
+  },
+  {
+   "id": "794022",
+   "eventId": 3233,
+   "timestamp": "2026-11-25 18:30:00",
+   "series": "Round 1 (0-0)",
+   "team1": "MIR",
+   "team2": "La Masia",
+   "status": "Completed"
+  },
+  {
+   "id": "794023",
+   "eventId": 3233,
+   "timestamp": "2026-11-25 18:30:00",
+   "series": "Round 1 (0-0)",
+   "team1": "Joblife",
+   "team2": "WIP Esports",
+   "status": "Completed"
+  },
+  {
+   "id": "794454",
+   "eventId": 3233,
+   "timestamp": "2026-11-26 16:00:00",
+   "series": "Round 2 (1-0)",
+   "team1": "Enterprise Esports",
+   "team2": "UCAM Esports Club",
+   "status": "Completed"
+  },
+  {
+   "id": "794455",
+   "eventId": 3233,
+   "timestamp": "2026-11-26 16:00:00",
+   "series": "Round 2 (1-0)",
+   "team1": "Natus Vincere Junior",
+   "team2": "Barça eSports",
+   "status": "Completed"
+  },
+  {
+   "id": "794458",
+   "eventId": 3233,
+   "timestamp": "2026-11-26 16:00:00",
+   "series": "Round 2 (0-1)",
+   "team1": "CGN Esports",
+   "team2": "xXxMasterProMegaTeamxXx",
+   "status": "Completed"
+  },
+  {
+   "id": "794459",
+   "eventId": 3233,
+   "timestamp": "2026-11-26 16:00:00",
+   "series": "Round 2 (0-1)",
+   "team1": "Pixel Lumina",
+   "team2": "F9 EICAR",
+   "status": "Completed"
+  },
+  {
+   "id": "794456",
+   "eventId": 3233,
+   "timestamp": "2026-11-26 18:30:00",
+   "series": "Round 2 (1-0)",
+   "team1": "Eintracht Frankfurt",
+   "team2": "GIANTX",
+   "status": "Completed"
+  },
+  {
+   "id": "794460",
+   "eventId": 3233,
+   "timestamp": "2026-11-26 18:30:00",
+   "series": "Round 2 (0-1)",
+   "team1": "Aurora Gaming",
+   "team2": "WIP Esports",
+   "status": "Completed"
+  },
+  {
+   "id": "794457",
+   "eventId": 3233,
+   "timestamp": "2026-11-26 19:30:00",
+   "series": "Round 2 (1-0)",
+   "team1": "Joblife",
+   "team2": "La Masia",
+   "status": "Completed"
+  },
+  {
+   "id": "794461",
+   "eventId": 3233,
+   "timestamp": "2026-11-26 19:30:00",
+   "series": "Round 2 (0-1)",
+   "team1": "Mandatory",
+   "team2": "MIR",
+   "status": "Completed"
+  },
+  {
+   "id": "794998",
+   "eventId": 3233,
+   "timestamp": "2026-11-27 16:00:00",
+   "series": "Round 3 (1-1)",
+   "team1": "Enterprise Esports",
+   "team2": "CGN Esports",
+   "status": "Completed"
+  },
+  {
+   "id": "794999",
+   "eventId": 3233,
+   "timestamp": "2026-11-27 16:00:00",
+   "series": "Round 3 (1-1)",
+   "team1": "MIR",
+   "team2": "F9 EICAR",
+   "status": "Completed"
+  },
+  {
+   "id": "795000",
+   "eventId": 3233,
+   "timestamp": "2026-11-27 16:00:00",
+   "series": "Round 3 (0-2)",
+   "team1": "Aurora Gaming",
+   "team2": "Mandatory",
+   "status": "Completed"
+  },
+  {
+   "id": "795003",
+   "eventId": 3233,
+   "timestamp": "2026-11-27 16:00:00",
+   "series": "Round 3 (2-0)",
+   "team1": "Eintracht Frankfurt",
+   "team2": "UCAM Esports Club",
+   "status": "Completed"
+  },
+  {
+   "id": "795001",
+   "eventId": 3233,
+   "timestamp": "2026-11-27 18:30:00",
+   "series": "Round 3 (0-2)",
+   "team1": "xXxMasterProMegaTeamxXx",
+   "team2": "Pixel Lumina",
+   "status": "Completed"
+  },
+  {
+   "id": "794997",
+   "eventId": 3233,
+   "timestamp": "2026-11-27 18:45:00",
+   "series": "Round 3 (1-1)",
+   "team1": "GIANTX",
+   "team2": "WIP Esports",
+   "status": "Completed"
+  },
+  {
+   "id": "794996",
+   "eventId": 3233,
+   "timestamp": "2026-11-27 18:50:00",
+   "series": "Round 3 (1-1)",
+   "team1": "Barça eSports",
+   "team2": "La Masia",
+   "status": "Completed"
+  },
+  {
+   "id": "795002",
+   "eventId": 3233,
+   "timestamp": "2026-11-27 19:50:00",
+   "series": "Round 3 (2-0)",
+   "team1": "Joblife",
+   "team2": "Natus Vincere Junior",
+   "status": "Completed"
+  },
+  {
+   "id": "795388",
+   "eventId": 3233,
+   "timestamp": "2026-11-28 16:00:00",
+   "series": "Round 4 (2-1)",
+   "team1": "CGN Esports",
+   "team2": "F9 EICAR",
+   "status": "Completed"
+  },
+  {
+   "id": "795389",
+   "eventId": 3233,
+   "timestamp": "2026-11-28 16:00:00",
+   "series": "Round 4 (2-1)",
+   "team1": "Barça eSports",
+   "team2": "Joblife",
+   "status": "Completed"
+  },
+  {
+   "id": "795390",
+   "eventId": 3233,
+   "timestamp": "2026-11-28 16:00:00",
+   "series": "Round 4 (2-1)",
+   "team1": "UCAM Esports Club",
+   "team2": "WIP Esports",
+   "status": "Completed"
+  },
+  {
+   "id": "795391",
+   "eventId": 3233,
+   "timestamp": "2026-11-28 18:30:00",
+   "series": "Round 4 (1-2)",
+   "team1": "MIR",
+   "team2": "Pixel Lumina",
+   "status": "Completed"
+  },
+  {
+   "id": "795392",
+   "eventId": 3233,
+   "timestamp": "2026-11-28 18:30:00",
+   "series": "Round 4 (1-2)",
+   "team1": "Enterprise Esports",
+   "team2": "GIANTX",
+   "status": "Completed"
+  },
+  {
+   "id": "795393",
+   "eventId": 3233,
+   "timestamp": "2026-11-28 18:30:00",
+   "series": "Round 4 (1-2)",
+   "team1": "Mandatory",
+   "team2": "La Masia",
+   "status": "Completed"
+  },
+  {
+   "id": "795584",
+   "eventId": 3233,
+   "timestamp": "2026-11-29 16:00:00",
+   "series": "Round 5 (2-2)",
+   "team1": "Mandatory",
+   "team2": "Enterprise Esports",
+   "status": "Completed"
+  },
+  {
+   "id": "795586",
+   "eventId": 3233,
+   "timestamp": "2026-11-29 16:00:00",
+   "series": "Round 5 (2-2)",
+   "team1": "WIP Esports",
+   "team2": "F9 EICAR",
+   "status": "Completed"
+  },
+  {
+   "id": "795585",
+   "eventId": 3233,
+   "timestamp": "2026-11-29 19:25:00",
+   "series": "Round 5 (2-2)",
+   "team1": "Joblife",
+   "team2": "MIR",
+   "status": "Completed"
+  },
+  {
+   "id": "795817",
+   "eventId": 3233,
+   "timestamp": "2026-12-03 16:00:00",
+   "series": "Semifinals (A)",
+   "team1": "Eintracht Frankfurt",
+   "team2": "Mandatory",
+   "status": "Upcoming"
+  },
+  {
+   "id": "795821",
+   "eventId": 3233,
+   "timestamp": "2026-12-03 16:00:00",
+   "series": "Semifinals (B)",
+   "team1": "Natus Vincere Junior",
+   "team2": "F9 EICAR",
+   "status": "Upcoming"
+  },
+  {
+   "id": "795818",
+   "eventId": 3233,
+   "timestamp": "2026-12-03 18:30:00",
+   "series": "Semifinals (A)",
+   "team1": "MIR",
+   "team2": "CGN Esports",
+   "status": "Upcoming"
+  },
+  {
+   "id": "795822",
+   "eventId": 3233,
+   "timestamp": "2026-12-03 18:30:00",
+   "series": "Semifinals (B)",
+   "team1": "UCAM Esports Club",
+   "team2": "Barça eSports",
+   "status": "Upcoming"
+  },
+  {
+   "id": "795823",
+   "eventId": 3233,
+   "timestamp": "2026-12-04 16:00:00",
+   "series": "Grand Final (B)",
+   "team1": "TBD",
+   "team2": "TBD",
+   "status": "Upcoming"
+  },
+  {
+   "id": "795819",
+   "eventId": 3233,
+   "timestamp": "2026-12-05 16:00:00",
+   "series": "Grand Final (A)",
+   "team1": "TBD",
+   "team2": "TBD",
+   "status": "Upcoming"
+  }
+ ],
+ "details": {
+  "793735": {
+   "streams": [
+    "https://www.twitch.tv/valorant_americas",
+    "https://www.youtube.com/@valorant_americas/live"
+   ],
+   "bo": null
+  },
+  "793736": {
+   "streams": [
+    "https://www.twitch.tv/redbull",
+    "https://www.youtube.com/c/redbullgaming/live"
+   ],
+   "bo": null
+  },
+  "793737": {
+   "streams": [
+    "https://www.twitch.tv/valorant_americas",
+    "https://www.youtube.com/@valorant_americas/live"
+   ],
+   "bo": null
+  },
+  "793738": {
+   "streams": [
+    "https://www.twitch.tv/redbull",
+    "https://www.youtube.com/c/redbullgaming/live",
+    "https://www.twitch.tv/zoestol"
+   ],
+   "bo": null
+  },
+  "793739": {
+   "streams": [
+    "https://www.twitch.tv/valorant_americas",
+    "https://www.youtube.com/@valorant_americas/live"
+   ],
+   "bo": null
+  },
+  "793740": {
+   "streams": [
+    "https://www.twitch.tv/valorant_americas",
+    "https://www.youtube.com/@valorant_americas/live",
+    "https://www.twitch.tv/zoestol"
+   ],
+   "bo": null
+  },
+  "793741": {
+   "streams": [
+    "https://www.twitch.tv/valorant_americas",
+    "https://www.youtube.com/@valorant_americas/live"
+   ],
+   "bo": null
+  },
+  "793742": {
+   "streams": [
+    "https://www.twitch.tv/valorant_americas",
+    "https://www.youtube.com/@valorant_americas/live"
+   ],
+   "bo": null
+  },
+  "793743": {
+   "streams": [
+    "https://www.twitch.tv/redbull",
+    "https://www.youtube.com/c/redbullgaming/live"
+   ],
+   "bo": null
+  },
+  "793744": {
+   "streams": [
+    "https://www.youtube.com/c/redbullgaming/live",
+    "https://www.twitch.tv/redbull"
+   ],
+   "bo": null
+  },
+  "793745": {
+   "streams": [
+    "https://www.twitch.tv/valorant_americas",
+    "https://www.youtube.com/@valorant_americas/live"
+   ],
+   "bo": null
+  },
+  "793746": {
+   "streams": [
+    "https://www.twitch.tv/valorant_americas",
+    "https://www.youtube.com/@valorant_americas/live"
+   ],
+   "bo": null
+  },
+  "793747": {
+   "streams": [
+    "https://www.twitch.tv/valorant_americas",
+    "https://www.youtube.com/@valorant_americas/live"
+   ],
+   "bo": null
+  },
+  "793748": {
+   "streams": [
+    "https://www.twitch.tv/valorant_americas",
+    "https://www.youtube.com/@valorant_americas/live"
+   ],
+   "bo": null
+  },
+  "795817": {
+   "streams": [],
+   "bo": null
+  },
+  "795818": {
+   "streams": [],
+   "bo": null
+  },
+  "795819": {
+   "streams": [],
+   "bo": null
+  },
+  "795821": {
+   "streams": [],
+   "bo": null
+  },
+  "795822": {
+   "streams": [],
+   "bo": null
+  },
+  "795823": {
+   "streams": [],
+   "bo": null
+  }
+ }
+}

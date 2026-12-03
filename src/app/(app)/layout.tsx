@@ -7,6 +7,7 @@ const NAV: { group?: string; links: { href: string; label: string }[] }[] = [
   {
     group: "Programming",
     links: [
+      { href: "/timeline", label: "Timeline" },
       { href: "/events", label: "Events" },
       { href: "/regions", label: "Broadcasts" },
       { href: "/channels", label: "Channels" },

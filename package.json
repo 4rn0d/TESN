@@ -14,7 +14,9 @@
     "config:export": "tsx scripts/config-cli.ts export",
     "config:from-scripts": "python tools/scripts_to_config.py ref/scripts",
     "gate:p1": "npm run --silent config:from-scripts > ref/import.json && npm run --silent config:import -- ref/import.json && npm run --silent config:export -- --json ref/export.json && npm run --silent config:events -- ref/events.json && python tools/check_config.py ref/scripts ref/export.json ref/events.json",
-    "config:events": "tsx scripts/config-cli.ts events"
+    "config:events": "tsx scripts/config-cli.ts events",
+    "planner": "tsx scripts/planner-cli.ts",
+    "gate:p2": "npm run --silent config:from-scripts > ref/import.json && npm run --silent config:import -- ref/import.json && npm run --silent planner -- shadow src/planner/fixtures/na-qualifier-2026-12-02.json ref/plan-app.json && python tools/shadow_scripts.py ref/scripts src/planner/fixtures/na-qualifier-2026-12-02.json ref/plan-app.json"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

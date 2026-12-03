@@ -43,6 +43,13 @@
       "when": 1796271692438,
       "tag": "0005_broadcast_subregion",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796273653814,
+      "tag": "0006_vlr_match",
+      "breakpoints": true
     }
   ]
 }

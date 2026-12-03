@@ -2,7 +2,8 @@
 
 Config and planning for the TESN channels. Next.js + SQLite, built to GHCR by
 GitHub Actions and deployed as a Komodo stack on Odin. See the build plan for
-phases; done so far: **P0 · Foundations**, **P1 · Config**.
+phases; done so far: **P0 · Foundations**, **P1 · Config**, **P2 · Planner + timeline**
+(offline gate passed; the week-long shadow on 199 needs P3's renderer).
 
 ## Local
 
@@ -87,6 +88,49 @@ them. Extra events the app carries are listed as INFO. Needs vlrggapi
 reachable; uses `TESN_DB_PATH`, so point it at a scratch database.
 Not imported on purpose: the vlrggapi details-cache tuning and log/EPG file
 paths (the app replaces those mechanisms in P2–P3).
+
+## Planner (P2)
+
+`src/planner/` is the scripts' planning, ported to TypeScript as pure functions:
+
+- **Matches** of the live events come from `/v2/events/matches`, stream lists
+  and best-of from the light `/v2/match/details` call (3.2 s apart: vlrggapi allows 20 a
+  minute). Cached in `vlr_match`, team names only: **scores are never stored**.
+  Refreshed in the background when older than 10 minutes, or with
+  **Refresh matches** on the Timeline.
+- **Blocks** (`blocks.ts`): one per feed per local day. Start = first match
+  minus the pre-show, floored to the quarter-hour; end = last match + its
+  best-of length + overrun buffer, ceiled. A match goes to the first feed listing
+  one of its streams, else a catch-all `*` feed; no streams listed yet = the
+  first feed (rule 10); non-English feeds never go live (rule 11). Best-of =
+  the number of map slots vlr lists (`include=streams,economy_by_map`, length
+  only); only if that's unavailable, Bo5 when the series name has "Final",
+  else Bo3.
+- **Allocation** (`allocate.ts`): the Main Event channel airs the best-ranked
+  block (tier, region rank, feed order) the VCT channel isn't showing, else the
+  VCT channel's; a resumed block is "(continued)".
+- **Build** (`build.ts`): the scripts' build loop per channel. Live, then the
+  VCT Recap, anchored shows (moved after the recap when a live block covered
+  them), the day grid in between. Output: the steps the renderer will replay
+  (`pad`, `count`, `epg_start`/`epg_stop`), on a simulated clock.
+- **Timeline** page: 3 days per channel, live blocks with their matches.
+  Matches with no stream list yet are flagged (assumed official).
+
+Times are handled as local wall time, as Python does with aware datetimes, so
+DST days plan the same as the scripts.
+
+### Shadow check against the scripts (P2 gate)
+
+```sh
+npm run gate:p2
+```
+
+Imports the scripts' config, plans from a recorded vlrggapi week
+(`src/planner/fixtures/`), then runs the scripts' own `_build` on the same data
+with a fake ErsatzTV (`tools/shadow_scripts.py`) and compares every step, per
+channel. Record a new fixture with
+`npm run planner -- capture <file.json> [eventId…]` (no scores). Uses
+`TESN_DB_PATH`: point it at a scratch database.
 
 ## Sign-in
 
