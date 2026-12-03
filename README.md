@@ -56,7 +56,7 @@ wrong. The shape is defined once, in `src/config/schema.ts`; defaults in
    write remote stream** checks that the relay answers, writes the YAML
    (`url: http://…/proxy/ts/stream/<uuid>`, `is_live: true`) into the
    **Remote streams folder** (Settings; mounted into the container, see
-   `deploy/komodo/compose.yaml`) and saves the UUID, file and relay search on
+   `docker-compose.yaml`) and saves the UUID, file and relay search on
    the feed. Then scan the Remote Streams library in ErsatzTV.
 4. **Overrides** (`eventOverrides`, per vlr event id) are the only manual part:
    ignore, force tier/region, block title, extra feeds (e.g. a Red Bull feed).
@@ -183,7 +183,7 @@ and GitHub waits for a maintainer to approve its checks on every update.
 
 1. Images in `ghcr.io/4rn0d/tesn`: `latest` / `X.Y.Z` / `X.Y` = releases,
    `main` + `sha-<short>` = every merge to `main`.
-2. Komodo stack `tesn` on Odin uses `deploy/komodo/compose.yaml`; the
+2. Komodo stack `tesn` on Odin uses `docker-compose.yaml`; the
    definition is kept in `4rn0d/HomeLab`. Data lives in `./data` of the stack.
 3. Remote access only through NetBird / netbird-traefik. Never public.
 
