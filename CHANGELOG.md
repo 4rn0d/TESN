@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/4rn0d/TESN/compare/v0.1.0...v0.1.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* moved docker compose to root ([4d8b74c](https://github.com/4rn0d/TESN/commit/4d8b74ca8dfb981b98996a582f4dd50821111586))
+
 ## 0.1.0 (2026-12-03)
 
 
