@@ -159,7 +159,6 @@ def main(scripts_dir):
         "settings": {
             "vlrApiUrl": vct.VLR_API,
             "ersatztvUrl": watch.ETV,
-            "ersatztvApiKeyPath": watch.API_SECRETS,
             "dispatcharrUrl": "",
             "timezone": tz_name(vct) or "America/Toronto",
         },

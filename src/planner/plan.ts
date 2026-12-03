@@ -22,15 +22,17 @@ export type PlanInput = {
   /** Instant (epoch ms) the plan starts at, and how many days it covers. */
   now: number;
   days?: number;
+  /** Instant the plan ends at (a renderer build's finish time); overrides `days`. */
+  to?: number;
   liveEnds?: Record<string, string>;
   sim?: SimModel;
 };
 
 /** Pure: config + classified events + matches → every channel's plan. */
-export function planNetwork({ doc, events, matches, details, now, days = 3, liveEnds, sim }: PlanInput): NetworkPlan {
+export function planNetwork({ doc, events, matches, details, now, days = 3, to: toInstantMs, liveEnds, sim }: PlanInput): NetworkPlan {
   const tz = doc.settings.timezone;
   const from = toWall(now, tz);
-  const to = from + days * DAY;
+  const to = toInstantMs !== undefined ? toWall(toInstantMs, tz) : from + days * DAY;
   const blocks = buildBlocks({ events, matches, details, timing: doc.timing, tz, now: from, until: to, liveEnds });
   const vctKeys = new Set(doc.channels.find((c) => c.role === "vct")?.liveKeys ?? []);
   const channels = doc.channels.map((channel) =>

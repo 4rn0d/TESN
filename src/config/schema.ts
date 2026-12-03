@@ -46,7 +46,6 @@ export const GRAPHICS_WHEN = ["postgame", "live", "always"] as const;
 export const settingsSchema = z.object({
   vlrApiUrl: z.url(),
   ersatztvUrl: z.url(),
-  ersatztvApiKeyPath: z.string().trim().min(1),
   dispatcharrUrl: z.union([z.url(), z.literal("")]).refine((v) => !v.startsWith("https://"), {
     message: "Dispatcharr must be plain http:// (https relays fail in ErsatzTV)",
   }),

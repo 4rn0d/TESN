@@ -15,6 +15,9 @@ services:
       # in Komodo's stack environment (secret), not in Git.
       TESN_ADMIN_USERNAME: ${TESN_ADMIN_USERNAME:-}
       TESN_ADMIN_PASSWORD: ${TESN_ADMIN_PASSWORD:-}
+      # ErsatzTV's API key, for playout resets (live-end watch, plan changes).
+      # Optional: it can be entered under Settings instead. Komodo secret, not Git.
+      TESN_ERSATZTV_API_KEY: ${TESN_ERSATZTV_API_KEY:-}
     ports:
       # Host port: confirm free with `sudo ss -tlnp` on Odin (8410 is tesn-epg until P3).
       - "${TESN_PORT:-8411}:3000"

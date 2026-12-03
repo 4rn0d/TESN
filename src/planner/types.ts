@@ -50,6 +50,12 @@ export type Step =
       trim: boolean;
       stopBeforeEnd: boolean;
       title: string | null;
+      /**
+       * Pools to try in turn when ErsatzTV's real clock is still short of
+       * `until` after this pad (relay missing, empty pool): the scripts'
+       * fill_to. Never happens on the simulated clock, so the P2 gate ignores it.
+       */
+      fill?: { pools: string[]; title: string | null };
     }
   | { op: "count"; at: number; content: string; count: number }
   | { op: "epg_start"; at: number; title: string }

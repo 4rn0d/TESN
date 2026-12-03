@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import { requireUser } from "@/auth/dal";
 import { saveLiveWatch, saveSettings, saveTiming } from "@/config/actions";
 import { loadConfig } from "@/config/store";
-import { Code, Field, Flash, Grid, Loading, Notice, Page, Section, Submit, TextArea } from "../../ui";
+import { saveErsatztvApiKey } from "@/runtime/actions";
+import { API_KEY_ENV, ersatztvApiKey } from "@/runtime/api-key";
+import { Badge, Check, Code, Field, Flash, Grid, Loading, Notice, Page, Section, Submit, TextArea } from "../../ui";
 
 export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
   return (
@@ -20,6 +22,7 @@ async function Body({ searchParams }: Pick<PageProps<"/settings">, "searchParams
   await requireUser();
   const { saved, error } = await searchParams;
   const { settings: s, timing: t, liveWatch: w } = loadConfig();
+  const apiKey = ersatztvApiKey().source;
   const bo = Object.entries(t.boMinutes)
     .sort(([a], [b]) => Number(a) - Number(b))
     .map(([k, v]) => `Bo${k} = ${v}`)
@@ -40,13 +43,6 @@ async function Body({ searchParams }: Pick<PageProps<"/settings">, "searchParams
           <Grid cols={2}>
             <Field label="vlrggapi URL" name="vlrApiUrl" defaultValue={s.vlrApiUrl} mono />
             <Field label="ErsatzTV URL" name="ersatztvUrl" defaultValue={s.ersatztvUrl} mono />
-            <Field
-              label="ErsatzTV API key file"
-              name="ersatztvApiKeyPath"
-              defaultValue={s.ersatztvApiKeyPath}
-              mono
-              hint="JSON file with an ApiKey field, mounted into the app. The key itself is never stored in the database or exports."
-            />
             <Field
               label="Dispatcharr URL"
               name="dispatcharrUrl"
@@ -70,6 +66,48 @@ async function Body({ searchParams }: Pick<PageProps<"/settings">, "searchParams
             <Submit>Save services</Submit>
           </div>
         </form>
+      </Section>
+
+      <Section
+        title="ErsatzTV API key"
+        intro="Lets TESN Control reset playouts (live-end watch, plan changes, the Reset button). Find it in ErsatzTV's settings or its api-secrets.json. Kept out of the config export."
+        actions={
+          apiKey === "env" ? (
+            <Badge tone="ok">set in the compose file</Badge>
+          ) : apiKey === "settings" ? (
+            <Badge tone="ok">set</Badge>
+          ) : (
+            <Badge tone="warn">not set</Badge>
+          )
+        }
+      >
+        {apiKey === "env" ? (
+          <p className="text-sm text-zinc-500">
+            From <Code>{API_KEY_ENV}</Code> in the compose file, which wins over this page. Change it there.
+          </p>
+        ) : (
+          <form action={saveErsatztvApiKey} className="flex flex-col gap-3">
+            <Grid cols={2}>
+              <Field
+                label={apiKey ? "New key (leave the current one: don't save)" : "API key"}
+                name="apiKey"
+                type="password"
+                autoComplete="off"
+                required={false}
+                mono
+                hint={
+                  <>
+                    Or set <Code>{API_KEY_ENV}</Code> in the compose file instead.
+                  </>
+                }
+              />
+            </Grid>
+            <div className="flex items-center gap-4">
+              <Submit>Save key</Submit>
+              {apiKey && <Check label="Remove the stored key" name="clear" />}
+            </div>
+          </form>
+        )}
       </Section>
 
       <Section

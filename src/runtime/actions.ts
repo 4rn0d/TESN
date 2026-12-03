@@ -1,0 +1,54 @@
+"use server";
+import { redirect } from "next/navigation";
+import { requireUser } from "@/auth/dal";
+import { resetPlayout } from "./ersatztv";
+import { recordJob, runJob } from "./jobs";
+import { liveWatchJob } from "./live-watch";
+import { replanJob } from "./replan";
+import { setErsatztvApiKey } from "./api-key";
+import { rotateServiceToken } from "./token";
+
+const back = (q: string): never => redirect(`/ersatztv?${q}`);
+const ok = (msg: string) => back(`saved=${encodeURIComponent(msg)}`);
+const fail = (msg: string) => back(`error=${encodeURIComponent(msg)}`);
+
+export async function rotateToken() {
+  await requireUser();
+  rotateServiceToken();
+  ok("New service token. Update /config/tesn/render.json in ErsatzTV and the guide URL in Jellyfin: the old token no longer works.");
+}
+
+export async function resetChannelNow(form: FormData) {
+  await requireUser();
+  const number = String(form.get("number") ?? "");
+  if (!/^\d+$/.test(number)) fail("Unknown channel");
+  const startedAt = new Date().toISOString();
+  const r = await resetPlayout(number, "reset from the UI");
+  recordJob("reset", startedAt, { ok: r.ok, message: `${number}: ${r.result} (from the UI)` });
+  if (r.ok) ok(`Channel ${number} reset: ErsatzTV rebuilds it from the current plan.`);
+  fail(`Reset of ${number} failed: ${r.result}`);
+}
+
+export async function runJobNow(form: FormData) {
+  await requireUser();
+  const job = String(form.get("job") ?? "");
+  if (job !== "live-watch" && job !== "replan") fail("Unknown job");
+  const r = await runJob(job as "live-watch" | "replan", job === "live-watch" ? () => liveWatchJob() : () => replanJob());
+  if (r.ok) ok(`${job}: ${r.message || "nothing to do"}`);
+  fail(`${job}: ${r.message}`);
+}
+
+/** Settings → ErsatzTV API key: blank keeps the current one; "Remove" clears it. */
+export async function saveErsatztvApiKey(form: FormData) {
+  await requireUser();
+  const to = (q: string): never => redirect(`/settings?${q}`);
+  if (form.get("clear") === "on") {
+    setErsatztvApiKey(null);
+    to(`saved=${encodeURIComponent("ErsatzTV API key removed.")}`);
+  }
+  const key = String(form.get("apiKey") ?? "").trim();
+  if (!key) to(`error=${encodeURIComponent("Paste the key, or tick Remove.")}`);
+  if (!/^[!-~]{8,200}$/.test(key)) to(`error=${encodeURIComponent("That doesn't look like an API key (no spaces, 8+ characters).")}`);
+  setErsatztvApiKey(key);
+  to(`saved=${encodeURIComponent("ErsatzTV API key saved.")}`);
+}

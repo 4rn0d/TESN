@@ -1,0 +1,166 @@
+import crypto from "node:crypto";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { renderChannel } from "@/db/schema";
+import { allFeeds, type ConfigDoc } from "@/config/schema";
+import { loadConfig } from "@/config/store";
+import { classify } from "@/events/classify";
+import { cachedEvents, refreshIfStale } from "@/events/discover";
+import { cachedMatches, refreshMatchesIfStale } from "@/planner/matches";
+import { planNetwork } from "@/planner/plan";
+import type { ChannelPlan } from "@/planner/build";
+import { isoLocal, isoUtc, toInstant } from "@/planner/time";
+import { loadLiveEnds } from "./live-ends";
+
+type Db = ReturnType<typeof getDb>;
+
+/**
+ * The network plan for [fromMs, toMs] from cached data only: no vlrggapi call
+ * waits here (a renderer build has 30 s in all). Stale caches are refreshed in
+ * the background for the next build; the worker keeps them fresh anyway.
+ */
+export function planWindow(fromMs: number, toMs: number, db: Db = getDb()) {
+  const doc = loadConfig(db);
+  void refreshIfStale(doc.settings.vlrApiUrl, db).catch(() => {});
+  const events = classify(cachedEvents(db), doc);
+  const liveIds = events.filter((e) => e.live).map((e) => e.vlrEventId);
+  refreshMatchesIfStale(doc.settings.vlrApiUrl, liveIds, db);
+  const { matches, details } = cachedMatches(liveIds, db);
+  const plan = planNetwork({ doc, events, matches, details, now: fromMs, to: toMs, liveEnds: loadLiveEnds(db) });
+  return { doc, events, plan };
+}
+
+/** What a channel's renderer declares: its pools, the relays of the feeds it carries, and its grid (offline fallback). */
+export function contentFor(doc: ConfigDoc, number: string) {
+  const ch = doc.channels.find((c) => c.number === number);
+  if (!ch) return null;
+  const feeds = new Map(allFeeds(doc).map((f) => [f.liveKey, f]));
+  const relays = ch.liveKeys.flatMap((k) => {
+    const f = feeds.get(k);
+    return f?.relaySearch ? [{ key: k, kind: "search" as const, query: f.relaySearch, order: "chronological" as const }] : [];
+  });
+  const own = new Set(relays.map((r) => r.key));
+  return {
+    channel: ch.number,
+    name: ch.name,
+    timezone: doc.settings.timezone,
+    pools: [...relays, ...ch.pools.filter((p) => !own.has(p.key)).map(({ key, kind, query, order }) => ({ key, kind, query, order }))],
+    dayparts: ch.dayparts.map(({ start, end, pool, fallback }) => ({ start, end, pool, fallback })),
+  };
+}
+
+export type RendererStep =
+  | {
+      op: "pad";
+      content: string;
+      until: string;
+      fallback: string;
+      trim: boolean;
+      stopBeforeEnd: boolean;
+      title: string | null;
+      fill: { pools: string[]; title: string | null } | null;
+    }
+  | { op: "count"; content: string; count: number }
+  | { op: "epg_start"; title: string }
+  | { op: "epg_stop" };
+
+/**
+ * The channel's steps as the renderer replays them: times as local ISO with
+ * offset (what ErsatzTV's pad_until_exact takes), and only pools the renderer
+ * declared. No `at`: the real clock decides, the simulated one was an estimate.
+ */
+export function rendererSteps(cp: ChannelPlan, tz: string, declared: Set<string>) {
+  const warnings: string[] = [];
+  const known = (key: string, why: string) => {
+    if (declared.has(key)) return true;
+    warnings.push(`${why}: pool ${key} isn't declared for channel ${cp.channel.number}`);
+    return false;
+  };
+  const steps: RendererStep[] = [];
+  for (const s of cp.steps) {
+    switch (s.op) {
+      case "pad": {
+        const fallback = declared.has(s.fallback) ? s.fallback : "FILLER";
+        const content = known(s.content, "pad") ? s.content : fallback;
+        const fill = s.fill ? { pools: s.fill.pools.filter((p) => declared.has(p)), title: s.fill.title } : null;
+        steps.push({ op: "pad", content, until: isoLocal(s.until, tz), fallback, trim: s.trim, stopBeforeEnd: s.stopBeforeEnd, title: s.title, fill });
+        break;
+      }
+      case "count":
+        if (known(s.content, "show")) steps.push({ op: "count", content: s.content, count: s.count });
+        break;
+      case "epg_start":
+        steps.push({ op: "epg_start", title: s.title });
+        break;
+      case "epg_stop":
+        steps.push({ op: "epg_stop" });
+        break;
+    }
+  }
+  return { steps, warnings: [...new Set(warnings)] };
+}
+
+/**
+ * The live stretches a channel airs within [from, to] (wall times): what a
+ * reset is worth doing for. Stretches already over are left out, so time
+ * passing alone never changes it.
+ */
+export function liveSignature(cp: ChannelPlan, tz: string, fromWall: number, toWall: number): string[] {
+  return cp.placements
+    .filter((p) => p.end > fromWall && p.start < toWall)
+    .map((p) => `${p.block.key}|${p.title}|${isoUtc(toInstant(p.start, tz))}|${isoUtc(toInstant(p.end, tz))}`);
+}
+
+/** The plan served to one renderer build; records that the channel is renderer-driven. */
+export function servePlan(number: string, fromMs: number, toMs: number, db: Db = getDb()) {
+  const { doc, plan } = planWindow(fromMs, toMs, db);
+  const content = contentFor(doc, number);
+  const cp = plan.channels.find((c) => c.channel.number === number);
+  if (!content || !cp) return null;
+  const { steps, warnings } = rendererSteps(cp, plan.tz, new Set(content.pools.map((p) => p.key)));
+  const generatedAt = isoUtc(Date.now());
+  const hash = crypto.createHash("sha1").update(JSON.stringify(steps)).digest("hex").slice(0, 6);
+  const version = `${generatedAt}-${hash}`;
+  // A "continue" build starts where the playout ends: what earlier builds placed
+  // before `from` is still on the channel, so keep those stretches too.
+  const before = renderStatus(number, db)?.liveSignature ?? [];
+  const now = Date.now();
+  const kept = before.filter((s) => {
+    const [start, end] = s.split("|").slice(-2);
+    return Date.parse(end) > now && Date.parse(start) < fromMs;
+  });
+  const signature = [...new Set([...kept, ...liveSignature(cp, plan.tz, plan.from, plan.to)])];
+  const row = {
+    lastFetchAt: generatedAt,
+    lastVersion: version,
+    lastFrom: isoUtc(fromMs),
+    lastTo: isoUtc(toMs),
+    lastSteps: steps.length,
+    liveSignature: signature,
+  };
+  db.insert(renderChannel).values({ number, ...row }).onConflictDoUpdate({ target: renderChannel.number, set: row }).run();
+  return {
+    version,
+    channel: number,
+    timezone: plan.tz,
+    from: isoLocal(plan.from, plan.tz),
+    to: isoLocal(plan.to, plan.tz),
+    steps,
+    warnings,
+  };
+}
+
+export const RENDERED_WITHIN_MS = 2 * 24 * 3600_000;
+
+/** Channels whose playout fetched a plan in the last 2 days: the only ones the app resets. */
+export function renderedChannels(db: Db = getDb(), now = Date.now()) {
+  return db
+    .select()
+    .from(renderChannel)
+    .all()
+    .filter((r) => now - Date.parse(r.lastFetchAt) < RENDERED_WITHIN_MS);
+}
+
+export function renderStatus(number: string, db: Db = getDb()) {
+  return db.select().from(renderChannel).where(eq(renderChannel.number, number)).get() ?? null;
+}

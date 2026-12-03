@@ -6,7 +6,6 @@ version: 2
 settings:
   vlrApiUrl: http://vlrggapi.lan:3002
   ersatztvUrl: http://ersatztv.lan:8409
-  ersatztvApiKeyPath: /config/api-secrets.json
   dispatcharrUrl: http://dispatcharr.lan:9191
   remoteStreamsDir: /remote_streams
   timezone: America/Toronto

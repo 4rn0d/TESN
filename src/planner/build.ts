@@ -80,16 +80,31 @@ export function buildChannel(input: BuildInput): ChannelPlan {
   const segments: Segment[] = [];
 
   // ---- the fake ErsatzTV clock (see SimModel) ----
-  const pad = (content: string, until: number, o: { fallback?: string; title?: string | null; trim?: boolean } = {}) => {
+  type Fill = { pools: string[]; title: string | null };
+  const pad = (content: string, until: number, o: { fallback?: string; title?: string | null; trim?: boolean; fill?: Fill } = {}) => {
     const trim = o.trim ?? true;
-    steps.push({ op: "pad", at: now, content, until, fallback: o.fallback ?? FILLER, trim, stopBeforeEnd: true, title: o.title ?? null });
+    steps.push({
+      op: "pad",
+      at: now,
+      content,
+      until,
+      fallback: o.fallback ?? FILLER,
+      trim,
+      stopBeforeEnd: true,
+      title: o.title ?? null,
+      ...(o.fill ? { fill: o.fill } : {}),
+    });
     if (now < until) now = trim ? until : Math.max(now, until - sim.wholeItemGapSeconds * 1000);
   };
   /** Whole items, then short clips trimmed to land exactly on `when`. */
-  const padClean = (content: string, when: number, fallback: string, title: string | null = null) => {
+  const padClean = (content: string, when: number, fallback: string, title: string | null = null, fill?: Fill) => {
     pad(content, when, { fallback, title, trim: false });
-    if (now < when - 1000) pad(FILLER, when, { fallback: FILLER, trim: true });
+    if (now < when - 1000) pad(FILLER, when, { fallback: FILLER, trim: true, fill });
   };
+  // the scripts' fill_to safety nets: the grid's pools, then short clips
+  const gridPools = [...new Set(ch.dayparts.map((d) => d.pool))];
+  const liveFill = (title: string): Fill => ({ pools: [FILLER, ...gridPools.filter((p) => p !== FILLER)], title: `LIVE · ${title} (relay missing)` });
+  const gridFill: Fill = { pools: [...gridPools.filter((p) => p !== FILLER), FILLER], title: null };
   const count = (content: string) => {
     steps.push({ op: "count", at: now, content, count: 1 });
     now += sim.countMinutes * MIN;
@@ -147,7 +162,7 @@ export function buildChannel(input: BuildInput): ChannelPlan {
     if (p && handled.has(p)) break; // still inside a block after filling it: stop, as the scripts do
     if (p) {
       handled.add(p);
-      segment("live", p.title, p.block.key, () => pad(p.block.key, p.end, { fallback: FILLER, title: `LIVE · ${p.title}` }), {
+      segment("live", p.title, p.block.key, () => pad(p.block.key, p.end, { fallback: FILLER, title: `LIVE · ${p.title}`, fill: liveFill(p.title) }), {
         block: p.block,
       });
       if (role === "vct") afterLiveVct(p);
@@ -174,8 +189,8 @@ export function buildChannel(input: BuildInput): ChannelPlan {
       const a = anchorOf(s, now);
       if (now < a && a < target) target = a;
     }
-    if (dp) segment("daypart", dp.daypart.label, dp.daypart.pool, () => padClean(dp.daypart.pool, target, dp.daypart.fallback));
-    else segment("gap", "No daypart", FILLER, () => padClean(FILLER, target, FILLER));
+    if (dp) segment("daypart", dp.daypart.label, dp.daypart.pool, () => padClean(dp.daypart.pool, target, dp.daypart.fallback, null, gridFill));
+    else segment("gap", "No daypart", FILLER, () => padClean(FILLER, target, FILLER, null, gridFill));
   }
 
   return { channel: ch, placements, steps, segments };

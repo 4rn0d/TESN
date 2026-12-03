@@ -4,7 +4,6 @@ import type { Classification, LiveWatch, RegionConfig, Settings, Timing } from "
 export const DEFAULT_SETTINGS: Settings = {
   vlrApiUrl: "http://localhost:3002",
   ersatztvUrl: "http://localhost:8409",
-  ersatztvApiKeyPath: "/config/api-secrets.json",
   dispatcharrUrl: "",
   remoteStreamsDir: "",
   timezone: "UTC",

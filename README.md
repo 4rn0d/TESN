@@ -2,8 +2,9 @@
 
 Config and planning for the TESN channels. Next.js + SQLite, built to GHCR by
 GitHub Actions and deployed as a docker containern. See the build plan for
-phases; done so far: **P0 · Foundations**, **P1 · Config**, **P2 · Planner + timeline**
-(offline gate passed; the week-long shadow on 199 needs P3's renderer).
+phases; done so far: **P0 · Foundations**, **P1 · Config**, **P2 · Planner + timeline**.
+**P3 · Bridge + runtime** is built (renderer, worker, guide; offline checks pass); its gate is
+a match week on 199 TESN Lab driven by the app, then 102 and 101.
 
 ## Local
 
@@ -132,6 +133,58 @@ channel. Record a new fixture with
 `npm run planner -- capture <file.json> [eventId…]` (no scores). Uses
 `TESN_DB_PATH`: point it at a scratch database.
 
+## ErsatzTV bridge and runtime (P3)
+
+ErsatzTV keeps playing; it just asks the app what to play. Everything is on the
+**ErsatzTV** page.
+
+- **Renderer** (`renderer/tesn_render.py`, stdlib + `etv_client`): the scripted
+  schedule of each channel, through a two-line wrapper `tesn_render_<number>.py`
+  (both downloadable from the ErsatzTV page). It fetches
+  `GET /api/etv/<number>/content` (pools to declare, relays included, and the day grid)
+  and `GET /api/etv/<number>/plan?from=&to=` (the build window, ISO with offset), then
+  replays the steps: `pad_until_exact`, `add_count`, EPG groups. No planning and no
+  vlrggapi call in the 30 s build. App unreachable: the last plan saved in
+  `/config/tesn/plan_<number>.json`, else the day grid. App URL and token in
+  `/config/tesn/render.json`. Log: `/tmp/tesn_render.log` (plan version per build).
+- **Service token**: `Authorization: Bearer` for the renderer, `?token=` for the guide.
+  Generated in the app, rotated from the ErsatzTV page, not in the config export.
+- **Renderer-driven channels**: a channel counts as driven by the renderer once its playout
+  has fetched a plan (last 2 days). Only those are ever reset, so 101/102 stay with
+  the scripts until their playout is switched.
+- **Worker** (in-process, `src/runtime/worker.ts`; off with `TESN_WORKER=off`):
+  - `vlr` every 5 min: events and matches refreshed when stale (replaces the `warm` cron);
+  - `live-watch` every 2 min: port of `tesn_live_watch.py`. Each block on air whose
+    broadcast has a Twitch channel is checked with streamlink (in the image); offline on
+    N checks in a row, never in its first minutes → the real end is saved (`live_end`),
+    the planner cuts the block there, and the renderer-driven channels carrying it are reset;
+  - `replan` every 5 min: when the live stretches a renderer-driven channel was built
+    with change (a match added or moved, a feed swapped), the channel is reset, at most
+    once per 10 min.
+  Runs are in the job log on the ErsatzTV page.
+- **ErsatzTV API key** (for resets): `TESN_ERSATZTV_API_KEY` in the compose file, or
+  entered under **Settings**. Never in the config export.
+- **Guide**: `GET /xmltv.xml?token=…` is ErsatzTV's XMLTV with each `LIVE · …`
+  programme rewritten: prefix removed, block title, match-ups as sub-title, match list
+  as description, Sports/Esports categories, `<live />`. Team names, times, best-of and
+  stage only: never scores. Replaces the `tesn-epg` stack once Jellyfin points here.
+
+Checks: `npm test` (plan API, live watch, reset signature, XMLTV) and
+`npm run gate:p3-render` (replays the fixture plan through the real `tesn_render.py`
+against the P2 gate's fake ErsatzTV: same steps as the planner, which the P2 gate
+compared with the scripts; plus the saved-plan and day-grid fallbacks). Uses
+`TESN_DB_PATH`: point it at a scratch database.
+
+### Switching a channel over
+
+1. Add 199 TESN Lab under **Channels** (a copy of 102), create it in ErsatzTV with a
+   Scripted schedule `tesn_render_199`, write `render.json`, reset its playout.
+2. A match week on 199: compare it with 102 (blocks, recap, Plat Chat moves).
+3. Switch 102's playout to `tesn_render_102`, then 101's. The old scripts stay in
+   ErsatzTV's folder for one rollback.
+4. Retire: the `warm` and `tesn_live_watch.py` crons, the `tesn-epg` stack, the
+   `epg_*.json` / `live_end.json` files; point Jellyfin at `/xmltv.xml`.
+
 ## Sign-in
 
 Built-in username + password (scrypt hash in SQLite, 30-day session cookie;
@@ -194,4 +247,7 @@ and GitHub waits for a maintainer to approve its checks on every update.
 | `TESN_ADMIN_USERNAME` / `TESN_ADMIN_PASSWORD` | unset | create the first account on start (10+ char password) |
 | `TESN_COOKIE_SECURE` | auto (`X-Forwarded-Proto: https`) | force `true`/`false` for the session cookie |
 | `PORT` | `3000` | container port |
+| `TESN_ERSATZTV_API_KEY` | unset | ErsatzTV API key for playout resets (or enter it under Settings) |
+| `TESN_WORKER` | on | `off` stops the background jobs (a second instance on the same DB) |
+| `TESN_STREAMLINK` | `streamlink` | streamlink binary for the live-end watch (installed in the image) |
 | `PUID` / `PGID` | `1000` / `1000` | user the app runs as; the entrypoint gives it `/data` on start, then drops root |

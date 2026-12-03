@@ -16,5 +16,6 @@ export function proxy(req: NextRequest) {
 
 export const config = {
   // Public: login/setup pages, health check (Docker), Next assets.
-  matcher: ["/((?!login|setup|api/health|_next/static|_next/image|favicon.ico).*)"],
+  // Service-token routes (renderer plan API, XMLTV) check their token themselves.
+  matcher: ["/((?!login|setup|api/health|api/etv/|xmltv\\.xml|_next/static|_next/image|favicon.ico).*)"],
 };

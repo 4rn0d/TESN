@@ -9,6 +9,9 @@
  *       Plan offline from a fixture, at its capture time, with the config in
  *       TESN_DB_PATH. Only the events with an override (= the scripts' events
  *       after config:from-scripts) unless --all. Output: steps per channel.
+ *   npm run planner -- render <fixture.json> <out.json> [--all]
+ *       Same plan, as the renderer API serves it (content + steps per channel),
+ *       with the simulated steps it must reproduce (tools/test_render.py).
  */
 import fs from "node:fs";
 import { getDb } from "@/db";
@@ -18,6 +21,7 @@ import { classify, type VlrEvent } from "@/events/classify";
 import { cachedEvents, refreshEvents } from "@/events/discover";
 import { fetchDetails, fetchEventMatches } from "@/planner/matches";
 import { planNetwork, stepsJson } from "@/planner/plan";
+import { contentFor, rendererSteps } from "@/runtime/plan-service";
 import { DAY, parseVlrTimestamp } from "@/planner/time";
 import type { Match, MatchDetails } from "@/planner/types";
 
@@ -62,6 +66,28 @@ async function capture(out: string, ids: number[]) {
   log(`Wrote ${out}`);
 }
 
+function fixturePlan(fixturePath: string, all: boolean) {
+  const fx = JSON.parse(fs.readFileSync(fixturePath, "utf8")) as Fixture;
+  const doc = loadConfig();
+  const ids = new Set(doc.eventOverrides.map((o) => o.vlrEventId));
+  const events = classify(fx.events, doc).filter((e) => all || ids.has(e.vlrEventId));
+  const plan = planNetwork({ doc, events, matches: fx.matches, details: new Map(Object.entries(fx.details)), now: Date.parse(fx.capturedAt), days: 3 });
+  return { fx, doc, plan };
+}
+
+function render(fixturePath: string, out: string, all: boolean) {
+  const { fx, doc, plan } = fixturePlan(fixturePath, all);
+  const channels = Object.fromEntries(
+    plan.channels.map((c) => {
+      const content = contentFor(doc, c.channel.number)!;
+      const { steps, warnings } = rendererSteps(c, plan.tz, new Set(content.pools.map((p) => p.key)));
+      return [c.channel.number, { content, plan: { version: "fixture", steps, warnings }, expected: stepsJson(c.steps, plan.tz) }];
+    }),
+  );
+  fs.writeFileSync(out, JSON.stringify({ capturedAt: fx.capturedAt, tz: plan.tz, channels }, null, 1) + "\n");
+  log(`Wrote ${out}: ` + plan.channels.map((c) => `${c.channel.number}: ${c.steps.length} steps`).join(", "));
+}
+
 function shadow(fixturePath: string, out: string, all: boolean) {
   const fx = JSON.parse(fs.readFileSync(fixturePath, "utf8")) as Fixture;
   const doc = loadConfig();
@@ -96,7 +122,11 @@ async function main(): Promise<number> {
     shadow(args[0], args[1], rest.includes("--all"));
     return 0;
   }
-  log("usage: planner-cli.ts capture <fixture.json> [eventId…] | shadow <fixture.json> <out.json> [--all]");
+  if (cmd === "render" && args[0] && args[1]) {
+    render(args[0], args[1], rest.includes("--all"));
+    return 0;
+  }
+  log("usage: planner-cli.ts capture <fixture.json> [eventId…] | shadow|render <fixture.json> <out.json> [--all]");
   return 2;
 }
 

@@ -81,6 +81,44 @@ export const vlrMatch = sqliteTable("vlr_match", {
   detailsError: text("details_error"),
 });
 
+/**
+ * A channel ErsatzTV builds through tesn_render.py: created on its first plan
+ * fetch. Only these channels are ever reset by the app, so 101/102 stay with
+ * the scripts until their playout is switched to the renderer.
+ */
+export const renderChannel = sqliteTable("render_channel", {
+  number: text("number").primaryKey(),
+  lastFetchAt: text("last_fetch_at").notNull(),
+  lastVersion: text("last_version").notNull(),
+  lastFrom: text("last_from").notNull(),
+  lastTo: text("last_to").notNull(),
+  lastSteps: integer("last_steps").notNull(),
+  // live stretches of the plan it was served (see src/runtime/plan-service.ts)
+  liveSignature: text("live_signature", { mode: "json" }).notNull().$type<string[]>(),
+  lastResetAt: text("last_reset_at"),
+  lastResetReason: text("last_reset_reason"),
+  lastResetResult: text("last_reset_result"),
+});
+
+/** A broadcast that went offline before its planned end (live-end watch). Key: "block title|YYYY-MM-DD". */
+export const liveEnd = sqliteTable("live_end", {
+  key: text("key").primaryKey(),
+  liveKey: text("live_key").notNull(),
+  endedAt: text("ended_at").notNull(), // ISO instant
+  plannedEnd: text("planned_end").notNull(),
+  createdAt: text("created_at").notNull().default(now),
+});
+
+/** Worker job runs (last few hundred kept). */
+export const jobRun = sqliteTable("job_run", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  job: text("job").notNull(),
+  startedAt: text("started_at").notNull(),
+  finishedAt: text("finished_at").notNull(),
+  ok: integer("ok", { mode: "boolean" }).notNull(),
+  message: text("message").notNull(),
+});
+
 export const channel = sqliteTable("channel", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   position: integer("position").notNull(),

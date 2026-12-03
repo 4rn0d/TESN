@@ -6,4 +6,7 @@ export async function register() {
   runMigrations();
   const { bootstrapAuth } = await import("./auth/bootstrap");
   await bootstrapAuth();
+  // P3 worker: vlrggapi refresh, live-end watch, resets after a plan change
+  const { startWorker } = await import("./runtime/worker");
+  startWorker();
 }

@@ -105,7 +105,6 @@ def rebuild(doc, events, mods):
         },
         "watch": {
             "ETV": s["ersatztvUrl"],
-            "API_SECRETS": s["ersatztvApiKeyPath"],
             "CHANNELS": {mods["vct"].EPG_FILE: vct_ch["number"], mods["main"].EPG_FILE: main_ch["number"]},
             "TWITCH (channel per block title)": twitch,
             "OFFLINE_CHECKS": w["offlineChecks"],

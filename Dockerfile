@@ -27,11 +27,22 @@ ENV NODE_ENV=production \
     TESN_DB_PATH=/data/tesn.db \
     TESN_MIGRATIONS_DIR=/app/drizzle \
     TESN_VERSION=${TESN_VERSION}
+# streamlink for the live-end watch (is a Twitch broadcast still on?), in its
+# own venv: Debian's package lags behind Twitch's changes.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates \
+ && python3 -m venv /opt/streamlink \
+ && /opt/streamlink/bin/pip install --no-cache-dir streamlink \
+ && ln -s /opt/streamlink/bin/streamlink /usr/local/bin/streamlink \
+ && rm -rf /var/lib/apt/lists/* \
+ && streamlink --version
 RUN mkdir -p /data && chown node:node /data \
  && command -v setpriv >/dev/null
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/drizzle ./drizzle
+# served from the ErsatzTV page, to copy into ErsatzTV's scripts folder
+COPY --from=build --chown=node:node /app/renderer ./renderer
 # Runs as root only long enough to chown /data, then drops to PUID:PGID
 # (default 1000:1000 = node). The app itself never runs as root.
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh

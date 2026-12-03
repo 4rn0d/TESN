@@ -109,7 +109,6 @@ export async function saveSettings(f: FormData) {
     doc.settings = {
       vlrApiUrl: str(f, "vlrApiUrl"),
       ersatztvUrl: str(f, "ersatztvUrl"),
-      ersatztvApiKeyPath: str(f, "ersatztvApiKeyPath"),
       dispatcharrUrl: str(f, "dispatcharrUrl"),
       remoteStreamsDir: str(f, "remoteStreamsDir"),
       timezone: str(f, "timezone"),

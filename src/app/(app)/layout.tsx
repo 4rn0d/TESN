@@ -19,6 +19,7 @@ const NAV: { group?: string; links: { href: string; label: string }[] }[] = [
     links: [
       { href: "/rules", label: "Classification rules" },
       { href: "/settings", label: "Settings" },
+      { href: "/ersatztv", label: "ErsatzTV" },
       { href: "/config", label: "Import / export" },
     ],
   },
