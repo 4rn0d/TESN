@@ -43,3 +43,36 @@ export async function fetchErsatztvXmltv(db: Db = getDb()): Promise<string> {
   if (!res.ok) throw new Error(`ErsatzTV XMLTV: HTTP ${res.status}`);
   return res.text();
 }
+
+/**
+ * Settings → "Test ErsatzTV": a read-only call with the key (GET /api/channels),
+ * so a wrong URL or key shows up before a reset is ever needed.
+ */
+export async function testErsatztvApi(key: string | null, db: Db = getDb()): Promise<{ ok: boolean; message: string }> {
+  const { settings, channels } = loadConfig(db);
+  const url = `${settings.ersatztvUrl.replace(/\/$/, "")}/api/channels`;
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: key ? { "X-Etv-Api-Key": key } : {}, signal: AbortSignal.timeout(10_000) });
+  } catch (e) {
+    return { ok: false, message: `ErsatzTV unreachable at ${url} (${(e as Error).message}): check the ErsatzTV URL above.` };
+  }
+  if (res.status === 401 || res.status === 403) return { ok: false, message: `ErsatzTV refused the key (HTTP ${res.status}).` };
+  if (!res.ok) return { ok: false, message: `ErsatzTV answered HTTP ${res.status} at ${url}.` };
+  let numbers: string[] = [];
+  try {
+    const data = (await res.json()) as unknown;
+    const list = Array.isArray(data) ? data : [];
+    numbers = list.map((c) => String((c as { number?: unknown }).number ?? "")).filter(Boolean);
+  } catch {
+    return { ok: false, message: `${url} answered, but not with JSON: is this ErsatzTV?` };
+  }
+  const missing = channels.map((c) => c.number).filter((n) => !numbers.includes(n));
+  const keyNote = key ? "key accepted" : "no key sent: resets will still need one";
+  return {
+    ok: !!key,
+    message:
+      `ErsatzTV OK (${keyNote}): ${numbers.length} channel(s).` +
+      (missing.length ? ` Not in ErsatzTV yet: ${missing.join(", ")}.` : " All TESN channels found."),
+  };
+}

@@ -2,9 +2,9 @@ import { Suspense } from "react";
 import { requireUser } from "@/auth/dal";
 import { saveLiveWatch, saveSettings, saveTiming } from "@/config/actions";
 import { loadConfig } from "@/config/store";
-import { saveErsatztvApiKey } from "@/runtime/actions";
 import { API_KEY_ENV, ersatztvApiKey } from "@/runtime/api-key";
-import { Badge, Check, Code, Field, Flash, Grid, Loading, Notice, Page, Section, Submit, TextArea } from "../../ui";
+import { ApiKeyForm } from "./api-key-form";
+import { Badge, Code, Field, Flash, Grid, Loading, Notice, Page, Section, Submit, TextArea } from "../../ui";
 
 export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
   return (
@@ -81,33 +81,7 @@ async function Body({ searchParams }: Pick<PageProps<"/settings">, "searchParams
           )
         }
       >
-        {apiKey === "env" ? (
-          <p className="text-sm text-zinc-500">
-            From <Code>{API_KEY_ENV}</Code> in the compose file, which wins over this page. Change it there.
-          </p>
-        ) : (
-          <form action={saveErsatztvApiKey} className="flex flex-col gap-3">
-            <Grid cols={2}>
-              <Field
-                label={apiKey ? "New key (leave the current one: don't save)" : "API key"}
-                name="apiKey"
-                type="password"
-                autoComplete="off"
-                required={false}
-                mono
-                hint={
-                  <>
-                    Or set <Code>{API_KEY_ENV}</Code> in the compose file instead.
-                  </>
-                }
-              />
-            </Grid>
-            <div className="flex items-center gap-4">
-              <Submit>Save key</Submit>
-              {apiKey && <Check label="Remove the stored key" name="clear" />}
-            </div>
-          </form>
-        )}
+        <ApiKeyForm source={apiKey} envName={API_KEY_ENV} />
       </Section>
 
       <Section

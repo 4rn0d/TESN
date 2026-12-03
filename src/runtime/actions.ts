@@ -1,11 +1,11 @@
 "use server";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/auth/dal";
-import { resetPlayout } from "./ersatztv";
+import { resetPlayout, testErsatztvApi } from "./ersatztv";
 import { recordJob, runJob } from "./jobs";
 import { liveWatchJob } from "./live-watch";
 import { replanJob } from "./replan";
-import { setErsatztvApiKey } from "./api-key";
+import { ersatztvApiKey, setErsatztvApiKey } from "./api-key";
 import { rotateServiceToken } from "./token";
 
 const back = (q: string): never => redirect(`/ersatztv?${q}`);
@@ -38,17 +38,32 @@ export async function runJobNow(form: FormData) {
   fail(`${job}: ${r.message}`);
 }
 
-/** Settings → ErsatzTV API key: blank keeps the current one; "Remove" clears it. */
+/** Settings → ErsatzTV API key. Saved only if ErsatzTV accepts it (the form also locks Save until a test passes). */
 export async function saveErsatztvApiKey(form: FormData) {
   await requireUser();
   const to = (q: string): never => redirect(`/settings?${q}`);
-  if (form.get("clear") === "on") {
-    setErsatztvApiKey(null);
-    to(`saved=${encodeURIComponent("ErsatzTV API key removed.")}`);
-  }
   const key = String(form.get("apiKey") ?? "").trim();
-  if (!key) to(`error=${encodeURIComponent("Paste the key, or tick Remove.")}`);
+  if (!key) to(`error=${encodeURIComponent("Paste the key first.")}`);
   if (!/^[!-~]{8,200}$/.test(key)) to(`error=${encodeURIComponent("That doesn't look like an API key (no spaces, 8+ characters).")}`);
+  const test = await testErsatztvApi(key);
+  if (!test.ok) to(`error=${encodeURIComponent(`Not saved: ${test.message}`)}`);
   setErsatztvApiKey(key);
   to(`saved=${encodeURIComponent("ErsatzTV API key saved.")}`);
+}
+
+export async function removeErsatztvApiKey() {
+  await requireUser();
+  setErsatztvApiKey(null);
+  redirect(`/settings?saved=${encodeURIComponent("ErsatzTV API key removed.")}`);
+}
+
+/**
+ * Settings → "Test ErsatzTV": the key typed in the field (not saved), else the
+ * current one. Returns the result to the form instead of reloading the page,
+ * so what was typed stays there to be saved.
+ */
+export async function testErsatztvKey(typed: string): Promise<{ ok: boolean; message: string }> {
+  await requireUser();
+  const key = typed.trim();
+  return testErsatztvApi(key || ersatztvApiKey().key);
 }
