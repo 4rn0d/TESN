@@ -41,6 +41,24 @@ class FakeWithContent(FakeErsatzTV):
         self.declared.append(model.kwargs["key"])
 
 
+class FakeAligned(FakeWithContent):
+    """Items of ITEM_MINUTES, so programmes end off the quarter hour; records filler kinds."""
+    ITEM_MINUTES = 22
+
+    def peek_next(self, build_id, key):
+        return type("Peek", (), {"milliseconds": self.ITEM_MINUTES * 60_000})()
+
+    def add_count(self, build_id, model):
+        self.steps.append({"op": "count", "at": self.ctx.current_time, "content": model.kwargs["content"]})
+        self.ctx.current_time = self.ctx.current_time + timedelta(minutes=self.ITEM_MINUTES * model.kwargs["count"])
+        return self._ctx()
+
+    def pad_until_exact(self, build_id, model):
+        ctx = super().pad_until_exact(build_id, model)
+        self.steps[-1]["fillerKind"] = model.kwargs.get("filler_kind")
+        return ctx
+
+
 def load_renderer(state_dir):
     spec = importlib.util.spec_from_file_location("tesn_render", ROOT / "renderer" / "tesn_render.py")
     mod = importlib.util.module_from_spec(spec)
@@ -50,14 +68,14 @@ def load_renderer(state_dir):
     return mod
 
 
-def build(mod, number, start, tz, serve):
+def build(mod, number, start, tz, serve, fake=None):
     """One renderer build from `start` for DAYS days; `serve(path)` answers the app calls (raise = unreachable)."""
     mod._get = lambda path, timeout: serve(path)
     ctx = models.PlayoutContext()
     ctx.current_time = start
     ctx.finish_time = start + timedelta(days=DAYS)
     ctx.is_done = False
-    api = FakeWithContent(ctx, tz)
+    api = (fake or FakeWithContent)(ctx, tz)
     define_content, reset_playout, build_playout = mod.hooks(number)
     define_content(api, ctx, "test")
     build_playout(api, ctx, "test")
@@ -108,6 +126,28 @@ def main(path):
                 print(f"FAIL {number}: saved plan replay (done={ctx2.is_done}, pads in the past={len(past)})")
             else:
                 print(f"PASS {number}: app down, saved plan resumed from +5 h ({len(api2.steps)} steps)")
+
+        # 4) programmes start every 15 min: each grid item is followed by a break to the next mark
+        with tempfile.TemporaryDirectory() as state:
+            mod = load_renderer(state)
+
+            def serve_aligned(p, ch=ch):
+                return {**ch["content"], "alignMinutes": 15} if p.endswith("/content") else ch["plan"]
+
+            api4, ctx4 = build(mod, number, start, tz, serve_aligned, FakeAligned)
+            steps = api4.steps
+            after_break = [b for a, b in zip(steps, steps[1:])
+                           if a["op"] == "pad" and a["content"] == "FILLER" and b["op"] == "count"]
+            off = [b["at"] for b in after_break if b["at"].astimezone(tz).minute % 15 or b["at"].second]
+            unflagged = [s for s in steps if s["op"] == "pad" and s["content"] == "FILLER" and not s["title"]
+                         and s.get("fillerKind") != "PostRoll"]
+            counts = sum(1 for s in steps if s["op"] == "count")
+            if not ctx4.is_done or not after_break or off or unflagged:
+                failures += 1
+                print(f"FAIL {number}: aligned build (done={ctx4.is_done}, after breaks={len(after_break)}, "
+                      f"off the mark={off[:3]}, breaks without filler kind={len(unflagged)})")
+            else:
+                print(f"PASS {number}: every 15 min: {counts} programmes, {len(after_break)} start after a break on the mark")
 
         # 3) app down, nothing saved: content from nowhere, FILLER-only grid still reaches the finish
         with tempfile.TemporaryDirectory() as empty:

@@ -22,9 +22,11 @@ import {
   type PoolConfig,
 } from "@/config/schema";
 import { loadConfig } from "@/config/store";
+import { FILLER } from "@/runtime/plan-service";
 import {
   Badge,
   Check,
+  Code,
   DangerZone,
   Disclosure,
   Field,
@@ -33,6 +35,7 @@ import {
   Hidden,
   List,
   Loading,
+  Notice,
   Page,
   Section,
   Select,
@@ -60,6 +63,7 @@ async function Body({ params, searchParams }: PageProps<"/channels/[number]">) {
   if (!ch) notFound();
   const feeds = feedEntries(doc);
   const poolKeys = ch.pools.map((p) => p.key);
+  const filler = doc.settings.fillerQuery;
   const usedBy = (key: string) => [
     ...ch.dayparts.filter((d) => d.pool === key || d.fallback === key).map((d) => d.label),
     ...ch.anchoredShows.filter((a) => a.pool === key).map((a) => `${a.time} show`),
@@ -177,10 +181,23 @@ async function Body({ params, searchParams }: PageProps<"/channels/[number]">) {
                   <>
                     <Badge>{p.order}</Badge>
                     {p.kind === "collection" && <Badge tone="info">collection</Badge>}
-                    {users.length === 0 && <Badge tone="warn">unused</Badge>}
+                    {p.key === FILLER && filler ? (
+                      <Badge tone="info">replaced by Settings</Badge>
+                    ) : (
+                      users.length === 0 && p.key !== FILLER && <Badge tone="warn">unused</Badge>
+                    )}
                   </>
                 }
               >
+                {p.key === FILLER && filler && (
+                  <Notice tone="ok">
+                    Settings → Filler is set, so this channel closes its gaps with <Code>{filler}</Code> instead of this
+                    query.
+                  </Notice>
+                )}
+                {p.key === FILLER && !filler && (
+                  <p className="mb-3 text-xs text-zinc-500">Short clips that close gaps between programmes exactly.</p>
+                )}
                 <PoolForm channel={ch.number} pool={p} />
                 {users.length > 0 && <p className="mt-3 text-xs text-zinc-500">Used by {users.join(", ")}.</p>}
                 <form action={deletePool} className="mt-3">

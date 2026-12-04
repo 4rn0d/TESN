@@ -51,6 +51,20 @@ export const settingsSchema = z.object({
   }),
   /** Folder of ErsatzTV's Remote Streams library, as seen on its host (relay set-up helper only). */
   remoteStreamsDir: z.string().trim().default(""),
+  /**
+   * ErsatzTV search for the short clips (ads, bumpers) that close gaps exactly.
+   * Set: replaces every channel's FILLER pool. Empty: each channel's own.
+   */
+  fillerQuery: z.string().trim().default(""),
+  /**
+   * Programmes on the day grid start on these marks (15 = :00, :15, :30, :45):
+   * filler runs from each programme's end to the next mark. 0 = back to back.
+   */
+  alignMinutes: z
+    .number()
+    .int()
+    .refine((v) => v === 0 || (v > 0 && 60 % v === 0), { message: "Use 0 or a number of minutes that divides an hour (5, 10, 15, 20, 30, 60)" })
+    .default(15),
   timezone: z.string().refine(
     (tz) => {
       try {

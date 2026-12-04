@@ -160,6 +160,8 @@ def main(scripts_dir):
             "vlrApiUrl": vct.VLR_API,
             "ersatztvUrl": watch.ETV,
             "dispatcharrUrl": "",
+            # the scripts played grid programmes back to back
+            "alignMinutes": 0,
             "timezone": tz_name(vct) or "America/Toronto",
         },
         "timing": {

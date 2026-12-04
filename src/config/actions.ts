@@ -107,12 +107,20 @@ function upsertFeed(doc: ConfigDoc, list: FeedConfig[], original: string, next: 
 export async function saveSettings(f: FormData) {
   await edit("/settings", (doc) => {
     doc.settings = {
+      ...doc.settings,
       vlrApiUrl: str(f, "vlrApiUrl"),
       ersatztvUrl: str(f, "ersatztvUrl"),
       dispatcharrUrl: str(f, "dispatcharrUrl"),
       remoteStreamsDir: str(f, "remoteStreamsDir"),
       timezone: str(f, "timezone"),
     };
+  });
+}
+
+export async function saveFiller(f: FormData) {
+  await edit("/settings", (doc) => {
+    doc.settings.fillerQuery = str(f, "fillerQuery");
+    doc.settings.alignMinutes = num(f, "alignMinutes");
   });
 }
 

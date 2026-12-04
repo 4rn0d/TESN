@@ -60,6 +60,17 @@ export function liveDetails(p: Placement) {
   };
 }
 
+// ErsatzTV's XMLTV writes each emoji as U+FFFD (the "?" in a diamond): the
+// emoji is already lost by then, so the marks go, with the space they leave.
+const REPLACEMENT = String.fromCharCode(0xfffd);
+const TEXT_WITH_MARK = new RegExp(`>([^<]*${REPLACEMENT}[^<]*)<`, "g");
+const MARKS = new RegExp(` *${REPLACEMENT}+ *`, "g");
+
+export function dropReplacementChars(xml: string): string {
+  if (!xml.includes(REPLACEMENT)) return xml;
+  return xml.replace(TEXT_WITH_MARK, (_, text: string) => `>${text.replace(MARKS, " ").replace(/ {2,}/g, " ").trim()}<`);
+}
+
 export type XmltvResult = { xml: string; live: number; enriched: number; channels: Record<string, string> };
 
 export function rewriteXmltv(xml: string, plan: NetworkPlan): XmltvResult {
@@ -69,6 +80,7 @@ export function rewriteXmltv(xml: string, plan: NetworkPlan): XmltvResult {
   );
   let live = 0;
   let enriched = 0;
+  xml = dropReplacementChars(xml);
   const out = xml.replace(/<programme\b([^>]*)>([\s\S]*?)<\/programme>/g, (whole, attrs: string, inner: string) => {
     const t = /<title\b([^>]*)>([\s\S]*?)<\/title>/.exec(inner);
     if (!t) return whole;

@@ -8,6 +8,8 @@ settings:
   ersatztvUrl: http://ersatztv.lan:8409
   dispatcharrUrl: http://dispatcharr.lan:9191
   remoteStreamsDir: /remote_streams
+  fillerQuery: ""
+  alignMinutes: 15
   timezone: America/Toronto
 timing:
   preshowMinutes: 30

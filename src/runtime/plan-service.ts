@@ -31,6 +31,15 @@ export function planWindow(fromMs: number, toMs: number, db: Db = getDb()) {
 }
 
 /** What a channel's renderer declares: its pools, the relays of the feeds it carries, and its grid (offline fallback). */
+/** The pool that closes gaps exactly (see src/planner/build.ts). */
+export const FILLER = "FILLER";
+
+/** Settings → Filler, when set: the FILLER pool of every channel. */
+export function fillerPool(doc: ConfigDoc) {
+  const query = doc.settings.fillerQuery;
+  return query ? { key: FILLER, kind: "search" as const, query, order: "shuffle" as const } : null;
+}
+
 export function contentFor(doc: ConfigDoc, number: string) {
   const ch = doc.channels.find((c) => c.number === number);
   if (!ch) return null;
@@ -40,11 +49,19 @@ export function contentFor(doc: ConfigDoc, number: string) {
     return f?.relaySearch ? [{ key: k, kind: "search" as const, query: f.relaySearch, order: "chronological" as const }] : [];
   });
   const own = new Set(relays.map((r) => r.key));
+  const filler = fillerPool(doc);
+  if (filler) own.add(FILLER);
   return {
     channel: ch.number,
     name: ch.name,
     timezone: doc.settings.timezone,
-    pools: [...relays, ...ch.pools.filter((p) => !own.has(p.key)).map(({ key, kind, query, order }) => ({ key, kind, query, order }))],
+    /** The renderer starts day-grid programmes on these marks, with filler in between (0 = off). */
+    alignMinutes: doc.settings.alignMinutes,
+    pools: [
+      ...relays,
+      ...ch.pools.filter((p) => !own.has(p.key)).map(({ key, kind, query, order }) => ({ key, kind, query, order })),
+      ...(filler ? [filler] : []),
+    ],
     dayparts: ch.dayparts.map(({ start, end, pool, fallback }) => ({ start, end, pool, fallback })),
   };
 }
@@ -80,7 +97,7 @@ export function rendererSteps(cp: ChannelPlan, tz: string, declared: Set<string>
   for (const s of cp.steps) {
     switch (s.op) {
       case "pad": {
-        const fallback = declared.has(s.fallback) ? s.fallback : "FILLER";
+        const fallback = declared.has(s.fallback) ? s.fallback : FILLER;
         const content = known(s.content, "pad") ? s.content : fallback;
         const fill = s.fill ? { pools: s.fill.pools.filter((p) => declared.has(p)), title: s.fill.title } : null;
         steps.push({ op: "pad", content, until: isoLocal(s.until, tz), fallback, trim: s.trim, stopBeforeEnd: s.stopBeforeEnd, title: s.title, fill });

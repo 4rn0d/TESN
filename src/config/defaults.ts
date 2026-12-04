@@ -6,6 +6,8 @@ export const DEFAULT_SETTINGS: Settings = {
   ersatztvUrl: "http://localhost:8409",
   dispatcharrUrl: "",
   remoteStreamsDir: "",
+  fillerQuery: "",
+  alignMinutes: 15,
   timezone: "UTC",
 };
 export const DEFAULT_TIMING: Timing = {

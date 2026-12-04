@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { requireUser } from "@/auth/dal";
-import { saveLiveWatch, saveSettings, saveTiming } from "@/config/actions";
+import { saveFiller, saveLiveWatch, saveSettings, saveTiming } from "@/config/actions";
 import { loadConfig } from "@/config/store";
 import { API_KEY_ENV, ersatztvApiKey } from "@/runtime/api-key";
 import { ApiKeyForm } from "./api-key-form";
@@ -64,6 +64,38 @@ async function Body({ searchParams }: Pick<PageProps<"/settings">, "searchParams
           </Grid>
           <div>
             <Submit>Save services</Submit>
+          </div>
+        </form>
+      </Section>
+
+      <Section
+        title="Filler (ad breaks)"
+        intro="Short clips, such as ads or bumpers, that fill the time between programmes so the next one starts on time. The last clip of a break is cut at the boundary, so keep them short (about 30 seconds). In the guide, a break is part of the programme before it."
+        actions={s.fillerQuery ? <Badge tone="ok">all channels</Badge> : <Badge>per channel</Badge>}
+      >
+        <form action={saveFiller} className="flex flex-col gap-3">
+          <Field
+            label="ErsatzTV search"
+            name="fillerQuery"
+            defaultValue={s.fillerQuery}
+            required={false}
+            mono
+            placeholder="library_id:<ads library>"
+            hint="Same syntax as ErsatzTV's search, e.g. library_name:&quot;Ads&quot;. Set: every channel's FILLER pool uses it. Empty: each channel keeps its own FILLER pool."
+          />
+          <Grid cols={3}>
+            <Field
+              label="Start programmes every (min)"
+              name="alignMinutes"
+              type="number"
+              min={0}
+              max={60}
+              defaultValue={s.alignMinutes}
+              hint="15 = on :00, :15, :30 and :45, with filler until the next mark. 0 = back to back."
+            />
+          </Grid>
+          <div>
+            <Submit>Save filler</Submit>
           </div>
         </form>
       </Section>

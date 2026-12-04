@@ -9,7 +9,7 @@ import type { Match, MatchDetails } from "@/planner/types";
 import { blocksOnAir, readStreamlink, twitchName } from "./live-watch";
 import { contentFor, liveSignature, rendererSteps } from "./plan-service";
 import { signatureDiff } from "./replan";
-import { channelIds, parseXmltvTime, rewriteXmltv } from "./xmltv";
+import { channelIds, dropReplacementChars, parseXmltvTime, rewriteXmltv } from "./xmltv";
 
 const fx = JSON.parse(fs.readFileSync(new URL("../planner/fixtures/na-qualifier-2026-12-02.json", import.meta.url), "utf8")) as {
   capturedAt: string;
@@ -31,6 +31,14 @@ describe("renderer plan", () => {
     expect(content.pools[0]).toEqual({ key: "LIVE_AMERICAS", kind: "search", query: expect.stringContaining("library_id:24"), order: "chronological" });
     expect(content.pools.map((p) => p.key)).toContain("FILLER");
     expect(content.dayparts.length).toBe(vct.channel.dayparts.length);
+  });
+
+  it("uses Settings → Filler as every channel's FILLER pool when set", () => {
+    const own = content.pools.find((p) => p.key === "FILLER");
+    expect(own?.query).toBe("library_id:18");
+    const set = { ...doc, settings: { ...doc.settings, fillerQuery: 'library_name:"Ads"' } };
+    const pools = contentFor(set, vct.channel.number)!.pools.filter((p) => p.key === "FILLER");
+    expect(pools).toEqual([{ key: "FILLER", kind: "search", query: 'library_name:"Ads"', order: "shuffle" }]);
   });
 
   it("gives local times with offsets, a relay-missing fill on live pads, and never an undeclared pool", () => {
@@ -122,5 +130,16 @@ describe("XMLTV", () => {
     const text = [...xml.matchAll(/<(?:sub-title|desc)[^>]*>([\s\S]*?)</g)].map((m) => m[1]).join("\n");
     expect(text).toContain(" vs ");
     expect(text).not.toMatch(/\d\s*[–-]\s*\d/);
+  });
+
+  const R = String.fromCharCode(0xfffd);
+  it("drops the U+FFFD marks ErsatzTV writes in place of emojis", () => {
+    const x = dropReplacementChars(
+      `<title lang="en">${R}What If Hush ISN&#39;T GOOD?!${R}</title><desc>A ${R} B</desc><title>PROBLEM...${R}</title><title>Plain</title>`,
+    );
+    expect(x).toBe('<title lang="en">What If Hush ISN&#39;T GOOD?!</title><desc>A B</desc><title>PROBLEM...</title><title>Plain</title>');
+    const { xml } = rewriteXmltv(source.replace("VCT Recap", `${R} VCT Recap ${R}`), plan);
+    expect(xml).toContain('<title lang="en">VCT Recap</title>');
+    expect(xml).not.toContain(R);
   });
 });

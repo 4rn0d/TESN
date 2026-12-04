@@ -43,6 +43,9 @@ LOG_FILE = "/tmp/tesn_render.log"
 CONTENT_TIMEOUT = 5      # seconds; ErsatzTV kills a scripted build after 30 s
 PLAN_TIMEOUT = 12
 FILLER = "FILLER"
+# ErsatzTV filler kind for the breaks: the guide shows them as part of the
+# programme before, so it keeps the programme's title until the next one starts.
+FILLER_KIND = "PostRoll"
 
 
 def log(channel, msg):
@@ -119,6 +122,7 @@ class Renderer:
         self.content = None
         self.declared = set()
         self.tz = None
+        self.filler_kind = True  # off after ErsatzTV (or an old etv_client) refuses it
 
     # ---- helpers ------------------------------------------------------------
 
@@ -152,7 +156,7 @@ class Renderer:
         if key is None:
             self.log(f"!! pool {content} not declared and no fallback; skipped")
             return self.ctx(api, build_id, None)
-        model = PlayoutPadUntilExact(
+        kw = dict(
             content=key,
             when=when.isoformat(),
             fallback=fallback if fallback in self.declared else key,
@@ -160,7 +164,60 @@ class Renderer:
             stop_before_end=stop_before_end,
             custom_title=title,
         )
-        return self.ctx(api, build_id, api.pad_until_exact(build_id, model))
+        # a break (FILLER without a title of its own) belongs to the programme before it
+        if key == FILLER and title is None and self.filler_kind:
+            try:
+                model = PlayoutPadUntilExact(**kw, filler_kind=FILLER_KIND)
+                return self.ctx(api, build_id, api.pad_until_exact(build_id, model))
+            except Exception as e:
+                self.filler_kind = False
+                self.log(f"!! filler kind {FILLER_KIND} refused ({e!r}); breaks show as their own guide entries"[:400])
+        return self.ctx(api, build_id, api.pad_until_exact(build_id, PlayoutPadUntilExact(**kw)))
+
+    def align(self):
+        try:
+            return max(0, int((self.content or {}).get("alignMinutes") or 0))
+        except (TypeError, ValueError):
+            return 0
+
+    @staticmethod
+    def next_mark(t, minutes):
+        """First mark (:00, :15, ... for 15) at or after local time t."""
+        day0 = t.replace(hour=0, minute=0, second=0, microsecond=0)
+        step = timedelta(minutes=minutes)
+        mark = day0 + step * -(-(t - day0) // step)  # ceil
+        return t if mark - t < timedelta(seconds=1) else mark
+
+    def pad_aligned(self, api, build_id, ctx, content, until, fallback, minutes):
+        """Whole items until `until`, one at a time, each followed by a break to the next mark.
+        What is left before `until` is closed by the plan's FILLER step, as without alignment."""
+        from etv_client.models import PlayoutCount
+        key = self.usable(content, fallback)
+        if key is None:
+            return self.pad(api, build_id, content, until, fallback=fallback, trim=False)
+        for _ in range(500):
+            now = self.now(ctx)
+            if ctx.is_done or now >= until - timedelta(seconds=1):
+                break
+            try:
+                ms = int(api.peek_next(build_id, key).milliseconds)
+            except Exception as e:
+                if key != fallback and fallback in self.declared:
+                    self.log(f"!! {key} has nothing next ({e!r}); using {fallback}"[:300])
+                    key = fallback
+                    continue
+                ms = 0
+            if ms <= 0 or now + timedelta(milliseconds=ms) > until:
+                # the next item doesn't fit: ErsatzTV's own whole-items pad (fallback included), as before
+                return self.pad(api, build_id, key, until, fallback=fallback, trim=False)
+            ctx = self.ctx(api, build_id, api.add_count(build_id, PlayoutCount(content=key, count=1)))
+            after = self.now(ctx)
+            if after <= now:
+                break
+            mark = self.next_mark(after, minutes)
+            if after < mark < until:
+                ctx = self.pad(api, build_id, FILLER, mark, fallback=FILLER, trim=True)
+        return ctx
 
     # ---- hooks --------------------------------------------------------------
 
@@ -254,8 +311,11 @@ class Renderer:
                 until = datetime.fromisoformat(s["until"])
                 if self.now(ctx) >= until - timedelta(seconds=1):
                     continue
-                ctx = self.pad(api, build_id, s["content"], until, fallback=s["fallback"], trim=s["trim"],
-                               stop_before_end=s["stopBeforeEnd"], title=s.get("title"))
+                if not s["trim"] and not s.get("title") and self.align():
+                    ctx = self.pad_aligned(api, build_id, ctx, s["content"], until, s["fallback"], self.align())
+                else:
+                    ctx = self.pad(api, build_id, s["content"], until, fallback=s["fallback"], trim=s["trim"],
+                                   stop_before_end=s["stopBeforeEnd"], title=s.get("title"))
                 fill = s.get("fill")
                 if fill and self.now(ctx) < until - timedelta(seconds=30):
                     self.log(f"!! {s['content']} stopped at {self.now(ctx):%a %H:%M} (target {until:%H:%M}); "
@@ -293,7 +353,10 @@ class Renderer:
             target = min(end, fin)
             if target <= now:
                 target = now + timedelta(hours=1)
-            ctx = self.pad(api, build_id, pool, target, fallback=fallback, trim=False)
+            if self.align():
+                ctx = self.pad_aligned(api, build_id, ctx, pool, target, fallback, self.align())
+            else:
+                ctx = self.pad(api, build_id, pool, target, fallback=fallback, trim=False)
             if self.now(ctx) < target - timedelta(seconds=1):
                 ctx = self.pad(api, build_id, FILLER, target, fallback=FILLER, trim=True)
             if self.now(ctx) <= now:
