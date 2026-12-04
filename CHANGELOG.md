@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/4rn0d/TESN/compare/v0.2.0...v0.3.0) (2026-12-04)
+
+
+### Features
+
+* added configurable ads path path ([df23471](https://github.com/4rn0d/TESN/commit/df234715a4080269d525bc4b5d5a3afc249c09c4))
+
+
+### Bug Fixes
+
+* add version on ui ([9ee4010](https://github.com/4rn0d/TESN/commit/9ee4010a8843085aecd5d1f015a0505db72f6dca))
+
 ## [0.2.0](https://github.com/4rn0d/TESN/compare/v0.1.1...v0.2.0) (2026-12-03)
 
 
