@@ -142,12 +142,40 @@ def main(path):
             unflagged = [s for s in steps if s["op"] == "pad" and s["content"] == "FILLER" and not s["title"]
                          and s.get("fillerKind") != "PostRoll"]
             counts = sum(1 for s in steps if s["op"] == "count")
-            if not ctx4.is_done or not after_break or off or unflagged:
+            # every programme (grid item or anchored show) ending off the mark is followed by a break
+            def on_mark(at):
+                t = at if isinstance(at, datetime) else datetime.fromisoformat(at.replace("Z", "+00:00"))
+                return t.astimezone(tz).minute % 15 == 0 and t.second == 0
+            unpadded = [a["content"] for a, b in zip(steps, steps[1:])
+                        if a["op"] == "count" and not (b["op"] == "pad" and b["content"] == "FILLER") and not on_mark(b["at"])]
+            shows = {s["content"] for s in ch["plan"]["steps"] if s["op"] == "count"}
+            shows_padded = all(any(a["op"] == "count" and a["content"] == show and b["op"] == "pad"
+                                   and b["content"] == "FILLER" for a, b in zip(steps, steps[1:])) for show in shows)
+            # ads never go out as a pool's fallback, where ErsatzTV can't flag them as filler
+            fallback_ads = [s["content"] for s in steps if s["op"] == "pad" and s["content"] != "FILLER"
+                            and not s["title"] and s["fallback"] == "FILLER"]
+            if not ctx4.is_done or not after_break or off or unflagged or unpadded or not shows_padded or fallback_ads:
                 failures += 1
                 print(f"FAIL {number}: aligned build (done={ctx4.is_done}, after breaks={len(after_break)}, "
-                      f"off the mark={off[:3]}, breaks without filler kind={len(unflagged)})")
+                      f"off the mark={off[:3]}, breaks without filler kind={len(unflagged)}, "
+                      f"programmes without a break={unpadded[:3]}, shows padded={shows_padded}, "
+                      f"ads as fallback={fallback_ads[:3]})")
             else:
                 print(f"PASS {number}: every 15 min: {counts} programmes, {len(after_break)} start after a break on the mark")
+
+            # 5) every 15 min with only ads to play (no grid): one flagged break, never ads as programmes
+            def serve_ads_only(p, ch=ch):
+                return {**ch["content"], "alignMinutes": 15, "dayparts": []} if p.endswith("/content") else {"steps": []}
+
+            api5, ctx5 = build(mod, number, start, tz, serve_ads_only, FakeAligned)
+            ad_programmes = [s for s in api5.steps if s["op"] == "count" and s["content"] == "FILLER"]
+            unflagged5 = [s for s in api5.steps if s["op"] == "pad" and s.get("fillerKind") != "PostRoll"]
+            if not ctx5.is_done or ad_programmes or unflagged5:
+                failures += 1
+                print(f"FAIL {number}: ads only (done={ctx5.is_done}, ads counted as programmes={len(ad_programmes)}, "
+                      f"breaks without filler kind={len(unflagged5)})")
+            else:
+                print(f"PASS {number}: ads only, every 15 min: {len(api5.steps)} breaks, no ad counted as a programme")
 
         # 3) app down, nothing saved: content from nowhere, FILLER-only grid still reaches the finish
         with tempfile.TemporaryDirectory() as empty:

@@ -156,10 +156,15 @@ class Renderer:
         if key is None:
             self.log(f"!! pool {content} not declared and no fallback; skipped")
             return self.ctx(api, build_id, None)
+        fb = fallback if fallback in self.declared else key
+        if fb == FILLER and key != FILLER and title is None:
+            # ErsatzTV's fallback items carry no filler kind, so ads there would air as programmes:
+            # stop short instead, and let the FILLER step after it close the gap as a break
+            fb = key
         kw = dict(
             content=key,
             when=when.isoformat(),
-            fallback=fallback if fallback in self.declared else key,
+            fallback=fb,
             trim=trim,
             stop_before_end=stop_before_end,
             custom_title=title,
@@ -195,28 +200,45 @@ class Renderer:
         key = self.usable(content, fallback)
         if key is None:
             return self.pad(api, build_id, content, until, fallback=fallback, trim=False)
+        self.log(f"{self.now(ctx):%a %H:%M}-{until:%H:%M} {content}"
+                 + (f" (not declared: {key})" if key != content else "") + f" every {minutes} min")
         for _ in range(500):
             now = self.now(ctx)
             if ctx.is_done or now >= until - timedelta(seconds=1):
                 break
+            if key == FILLER:
+                # ads are never programmes: one break, flagged as filler, to the end
+                return self.pad(api, build_id, FILLER, until, fallback=FILLER, trim=True)
             try:
                 ms = int(api.peek_next(build_id, key).milliseconds)
             except Exception as e:
+                if key != fallback and fallback == FILLER:
+                    self.log(f"!! {key} has nothing next ({e!r}); break until {until:%H:%M}"[:300])
+                    return self.pad(api, build_id, FILLER, until, fallback=FILLER, trim=True)
                 if key != fallback and fallback in self.declared:
                     self.log(f"!! {key} has nothing next ({e!r}); using {fallback}"[:300])
                     key = fallback
                     continue
                 ms = 0
             if ms <= 0 or now + timedelta(milliseconds=ms) > until:
+                self.log(f"   {now:%H:%M} next {key} item ({ms // 60000} min) doesn't fit before {until:%H:%M}")
                 # the next item doesn't fit: ErsatzTV's own whole-items pad (fallback included), as before
                 return self.pad(api, build_id, key, until, fallback=fallback, trim=False)
             ctx = self.ctx(api, build_id, api.add_count(build_id, PlayoutCount(content=key, count=1)))
             after = self.now(ctx)
             if after <= now:
                 break
-            mark = self.next_mark(after, minutes)
-            if after < mark < until:
-                ctx = self.pad(api, build_id, FILLER, mark, fallback=FILLER, trim=True)
+            ctx = self.break_to_mark(api, build_id, ctx, until, minutes)
+        return ctx
+
+    def break_to_mark(self, api, build_id, ctx, limit, minutes):
+        """A break (FILLER, flagged as filler) from now to the next mark, never past `limit`."""
+        now = self.now(ctx)
+        mark = self.next_mark(now, minutes)
+        if limit is not None:
+            mark = min(mark, limit)
+        if mark - now >= timedelta(seconds=1):
+            ctx = self.pad(api, build_id, FILLER, mark, fallback=FILLER, trim=True)
         return ctx
 
     # ---- hooks --------------------------------------------------------------
@@ -298,7 +320,8 @@ class Renderer:
                 first = i + 1
         group_open = False
         prev = None
-        for s in steps[first:]:
+        rest = steps[first:]
+        for i, s in enumerate(rest):
             # past the finish: stop, but still close a "whole items, then FILLER" pair
             # and an open EPG group, as the scripts do
             closing = (s["op"] == "pad" and prev is not None and prev["op"] == "pad"
@@ -328,6 +351,11 @@ class Renderer:
                 key = self.usable(s["content"], None)
                 if key:
                     ctx = self.ctx(api, build_id, api.add_count(build_id, PlayoutCount(content=key, count=s["count"])))
+                    if self.align() and not ctx.is_done:
+                        # a show (Plat Chat...) ends off the mark: break until the next one, but never
+                        # past where the plan's next pad must land (a live start, a show anchor)
+                        nxt = next((datetime.fromisoformat(t["until"]) for t in rest[i + 1:] if t["op"] == "pad"), None)
+                        ctx = self.break_to_mark(api, build_id, ctx, nxt, self.align())
             elif op == "epg_start":
                 api.start_epg_group(build_id, ControlStartEpgGroup(advance=True, custom_title=s["title"]))
                 group_open = True
