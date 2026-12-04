@@ -15,7 +15,9 @@ const fail = (msg: string) => back(`error=${encodeURIComponent(msg)}`);
 export async function rotateToken() {
   await requireUser();
   rotateServiceToken();
-  ok("New service token. Update render.json in ErsatzTV and the guide URL in your media server: the old token no longer works.");
+  ok(
+    "New service token. Update render.json in ErsatzTV and the guide URL in your media server: the old token no longer works. With an ads stream set (Settings → Filler), also write each broadcast's remote stream again.",
+  );
 }
 
 export async function resetChannelNow(form: FormData) {

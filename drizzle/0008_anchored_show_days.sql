@@ -1,0 +1,1 @@
+ALTER TABLE `anchored_show` ADD `days` text DEFAULT '[]' NOT NULL;

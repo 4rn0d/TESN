@@ -13,6 +13,14 @@ export const isSafeTitle = (title: string) =>
 export const relayUrl = (settings: Settings, uuid: string | null) =>
   `${(settings.dispatcharrUrl || "http://<dispatcharr host>:9191").replace(/\/+$/, "")}/proxy/ts/stream/${uuid ?? "<channel-uuid>"}`;
 
+/** The relay through TESN Control (ads until the broadcast is online): Settings → Filler → Ads stream set. */
+export const proxiedRelayUrl = (appBase: string, liveKey: string, token: string) =>
+  `${appBase.replace(/\/+$/, "")}/api/etv/relay/${encodeURIComponent(liveKey)}?token=${encodeURIComponent(token)}`;
+
+/** What the remote stream file points at: TESN Control's relay when an ads stream is set, else Dispatcharr. */
+export const remoteStreamUrl = (settings: Settings, uuid: string | null, liveKey: string, appBase: string, token: string) =>
+  settings.adsStreamUrl ? proxiedRelayUrl(appBase, liveKey, token) : relayUrl(settings, uuid);
+
 /** ErsatzTV remote stream: plain http:// relay, live (never script:, never https://). */
 export const remoteStreamYaml = (url: string) => `url: "${url}"\nis_live: true\n`;
 

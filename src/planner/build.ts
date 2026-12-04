@@ -1,4 +1,4 @@
-import type { AnchoredShowConfig, ChannelConfig, DaypartConfig } from "@/config/schema";
+import { WEEKDAYS, type AnchoredShowConfig, type ChannelConfig, type DaypartConfig } from "@/config/schema";
 import { allocate } from "./allocate";
 import { atTime, DAY, HOUR, midnight, MIN, parts } from "./time";
 import type { Block, Placement, Segment, SegmentKind, Step } from "./types";
@@ -56,7 +56,10 @@ function daypartAt(t: number, dayparts: DaypartConfig[]) {
   return { daypart: d, end: midnight(t) - (early ? DAY : 0) + d.end * HOUR };
 }
 
-const anchorOf = (show: AnchoredShowConfig, t: number) => {
+/** The show's time on `t`'s day, or null when it doesn't air that day (weekly shows). */
+const anchorOf = (show: AnchoredShowConfig, t: number): number | null => {
+  const days = show.days ?? [];
+  if (days.length && !days.includes(WEEKDAYS[parts(t).dow])) return null;
   const [hh, mm] = show.time.split(":").map(Number);
   return atTime(t, hh, mm);
 };
@@ -133,7 +136,7 @@ export function buildChannel(input: BuildInput): ChannelPlan {
     if (recapEnd - now >= MIN) recap(recapEnd);
     for (const s of ch.anchoredShows) {
       const anchor = anchorOf(s, p.start);
-      if (s.slidesAfterLive && p.start <= anchor && anchor < p.end && now >= p.end) show(s);
+      if (anchor !== null && s.slidesAfterLive && p.start <= anchor && anchor < p.end && now >= p.end) show(s);
     }
   };
   /** Main Event (tesn_main_event.recap): only when live coverage actually stops here. */
@@ -173,7 +176,7 @@ export function buildChannel(input: BuildInput): ChannelPlan {
     // 2) anchored show at its time
     const due = ch.anchoredShows.find((s) => {
       const a = anchorOf(s, now);
-      return a <= now && now < a + ANCHOR_GRACE;
+      return a !== null && a <= now && now < a + ANCHOR_GRACE;
     });
     if (due) {
       show(due);
@@ -187,7 +190,7 @@ export function buildChannel(input: BuildInput): ChannelPlan {
     if (nb !== undefined && nb < target) target = nb;
     for (const s of ch.anchoredShows) {
       const a = anchorOf(s, now);
-      if (now < a && a < target) target = a;
+      if (a !== null && now < a && a < target) target = a;
     }
     if (dp) segment("daypart", dp.daypart.label, dp.daypart.pool, () => padClean(dp.daypart.pool, target, dp.daypart.fallback, null, gridFill));
     else segment("gap", "No daypart", FILLER, () => padClean(FILLER, target, FILLER, null, gridFill));

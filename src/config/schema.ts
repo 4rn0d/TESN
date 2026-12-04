@@ -57,6 +57,17 @@ export const settingsSchema = z.object({
    */
   fillerQuery: z.string().trim().default(""),
   /**
+   * Stream of an ErsatzTV channel that plays only ads (e.g. http://<ersatztv>:8409/iptv/channel/198.ts).
+   * Set: relays go through TESN Control, which plays it until the broadcast's
+   * Twitch channel is online, then switches to the live stream. Empty: relays
+   * point straight at Dispatcharr.
+   */
+  adsStreamUrl: z
+    .string()
+    .trim()
+    .default("")
+    .refine((v) => v === "" || /^https?:\/\/[^\s/]+/.test(v), { message: "Ads stream: a full http:// URL, or empty" }),
+  /**
    * Programmes on the day grid start on these marks (15 = :00, :15, :30, :45):
    * filler runs from each programme's end to the next mark. 0 = back to back.
    */
@@ -169,10 +180,19 @@ export const daypartSchema = z
   })
   .refine((d) => d.end > d.start, { message: "End hour must be after the start hour" });
 
+/** Weekdays as stored in the config, Sunday first (= Date.getUTCDay()). */
+export const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
 export const anchoredShowSchema = z.object({
   pool: key,
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM"),
   slidesAfterLive: z.boolean(),
+  /** Days it airs (local); empty = every day. */
+  days: z
+    .array(z.enum(WEEKDAYS))
+    .default([])
+    .transform((d) => WEEKDAYS.filter((w) => d.includes(w))),
 });
 
 export const channelSchema = z.object({

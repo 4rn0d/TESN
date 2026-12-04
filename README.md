@@ -162,6 +162,15 @@ ErsatzTV keeps playing; it just asks the app what to play. Everything is on the
     with change (a match added or moved, a feed swapped), the channel is reset, at most
     once per 10 min.
   Runs are in the job log on the ErsatzTV page.
+- **Ads until live** (optional, **Settings → Filler → Ads stream**): the URL of an ErsatzTV
+  channel that plays only ads. Set, each broadcast's remote stream is written to point at
+  `GET /api/etv/relay/<liveKey>?token=…` instead of Dispatcharr (write it again after setting
+  it, or after rotating the token). The playout and guide stay as planned; per connection, the
+  relay passes the Dispatcharr stream through when the broadcast's Twitch channel is online,
+  else the ads stream. The live watch then also checks blocks from 5 min before their start
+  (status only, never an end); once online, the ads response ends and ErsatzTV, still on the
+  live item, reopens the URL onto the live stream. Dispatcharr not answering: ads, live tried
+  again after 2 min. No Twitch channel, or an unclear check: the relay as before.
 - **ErsatzTV API key** (for resets): `TESN_ERSATZTV_API_KEY` in the compose file, or
   entered under **Settings**. Never in the config export.
 - **Guide**: `GET /xmltv.xml?token=…` is ErsatzTV's XMLTV with each `LIVE · …`

@@ -11,6 +11,7 @@ import {
   subregionSchema,
   settingsSchema,
   timingSchema,
+  type AnchoredShowConfig,
   type ConfigDoc,
   type FeedConfig,
   type RegionConfig,
@@ -115,7 +116,7 @@ export function loadConfig(db: Db = getDb()): ConfigDoc {
         })),
       anchoredShows: anchored
         .filter((a) => a.channelId === c.id)
-        .map((a) => ({ pool: a.poolKey, time: a.time, slidesAfterLive: a.slidesAfterLive })),
+        .map((a) => ({ pool: a.poolKey, time: a.time, slidesAfterLive: a.slidesAfterLive, days: a.days as AnchoredShowConfig["days"] })),
     })),
     graphics: graphics.map((g) => ({
       name: g.name,
@@ -209,6 +210,7 @@ export function saveConfig(input: unknown, db: Db = getDb()): SaveResult {
             poolKey: a.pool,
             time: a.time,
             slidesAfterLive: a.slidesAfterLive,
+            days: a.days,
           })
           .run(),
       );

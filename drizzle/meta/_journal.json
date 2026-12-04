@@ -57,6 +57,13 @@
       "when": 1796312960371,
       "tag": "0007_runtime",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796421839939,
+      "tag": "0008_anchored_show_days",
+      "breakpoints": true
     }
   ]
 }

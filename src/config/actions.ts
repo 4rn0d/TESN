@@ -5,9 +5,11 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/auth/dal";
 import { refreshEvents } from "@/events/discover";
 import { parseConfigText } from "./io";
-import { allFeeds, type ChannelConfig, type ConfigDoc, type EventOverride, type FeedConfig } from "./schema";
+import { allFeeds, WEEKDAYS, type ChannelConfig, type ConfigDoc, type EventOverride, type FeedConfig } from "./schema";
 import { loadConfig, saveConfig, updateConfig, type SaveResult } from "./store";
-import { isSafeTitle, relayUrl, remoteStreamYaml, searchedTitle } from "@/relay/remote-stream";
+import { isSafeTitle, relayUrl, remoteStreamUrl, remoteStreamYaml, searchedTitle } from "@/relay/remote-stream";
+import { appBaseUrl } from "@/runtime/app-url";
+import { getServiceToken } from "@/runtime/token";
 
 // ---- form helpers --------------------------------------------------------------
 
@@ -120,6 +122,7 @@ export async function saveSettings(f: FormData) {
 export async function saveFiller(f: FormData) {
   await edit("/settings", (doc) => {
     doc.settings.fillerQuery = str(f, "fillerQuery");
+    doc.settings.adsStreamUrl = str(f, "adsStreamUrl");
     doc.settings.alignMinutes = num(f, "alignMinutes");
   });
 }
@@ -388,8 +391,9 @@ export async function writeRemoteStream(f: FormData) {
   const isDir = await fs.stat(/*turbopackIgnore: true*/ dir).then((s) => s.isDirectory(), () => false);
   if (!isDir) return fail(`${dir} isn't a folder TESN Control can see: mount ErsatzTV's Remote Streams folder into the container (see docker-compose.yaml) and set its path under Settings`);
 
+  // the probe asks Dispatcharr itself; the file may point at TESN Control's relay (ads until live)
   const url = relayUrl(doc.settings, uuid);
-  const content = remoteStreamYaml(url);
+  const content = remoteStreamYaml(remoteStreamUrl(doc.settings, uuid, key, await appBaseUrl(), getServiceToken()));
   const owner = allFeeds(doc).find((x) => x.liveKey !== key && x.remoteStreamYaml && path.resolve(/*turbopackIgnore: true*/ x.remoteStreamYaml) === file);
   if (owner) return fail(`${file} belongs to ${owner.liveKey}: give this feed a different title in its relay search`);
   const existing = await fs.readFile(/*turbopackIgnore: true*/ file, "utf8").catch(() => null);
@@ -600,7 +604,8 @@ export async function deleteDaypart(f: FormData) {
 export async function saveAnchoredShow(f: FormData) {
   const index = str(f, "index");
   await onChannel(f, (c) => {
-    const a = { pool: str(f, "pool"), time: str(f, "time"), slidesAfterLive: f.get("slidesAfterLive") === "on" };
+    const days = WEEKDAYS.filter((d) => f.getAll("days").includes(d));
+    const a = { pool: str(f, "pool"), time: str(f, "time"), slidesAfterLive: f.get("slidesAfterLive") === "on", days };
     if (index === "") c.anchoredShows.push(a);
     else c.anchoredShows[Number(index)] = a;
   });

@@ -6,6 +6,7 @@ import { resetPlayout } from "./ersatztv";
 import type { JobResult } from "./jobs";
 import { loadLiveEnds, pruneLiveEnds, saveLiveEnd } from "./live-ends";
 import { planWindow, renderedChannels } from "./plan-service";
+import { recordTwitchStatus } from "./twitch-status";
 
 type Db = ReturnType<typeof getDb>;
 
@@ -17,7 +18,16 @@ type Db = ReturnType<typeof getDb>;
  * offline on N checks in a row (never in its first minutes: pre-show) → its
  * real end is saved (the planner cuts the block there) and the renderer-driven
  * channels carrying it are reset, so the recap starts now.
+ *
+ * With Settings → Filler → Ads stream set, the relay (src/runtime/relay.ts)
+ * plays ads until the broadcast is online: blocks starting within
+ * START_AHEAD_MS, and those in their first minutes, are checked too (only to
+ * record their status, never to end them), so the relay switches to the live
+ * stream at most one check after it comes on.
  */
+
+/** A block about to start is checked this early, so the relay knows at its start whether it's live. */
+export const START_AHEAD_MS = 5 * MIN;
 
 export type OnAir = {
   /** "block title|YYYY-MM-DD", the planner's live-end key. */
@@ -32,13 +42,16 @@ export type OnAir = {
   channels: string[];
 };
 
-/** Blocks on air at `nowMs` on any channel of the plan, with every channel still to air them. */
-export function blocksOnAir(plan: NetworkPlan, nowMs: number): OnAir[] {
+/**
+ * Blocks on air at `nowMs` (or starting within `aheadMs`) on any channel of the
+ * plan, with every channel still to air them.
+ */
+export function blocksOnAir(plan: NetworkPlan, nowMs: number, aheadMs = 0): OnAir[] {
   const now = toWall(nowMs, plan.tz);
   const out = new Map<string, OnAir>();
   for (const cp of plan.channels)
     for (const p of cp.placements) {
-      if (!(p.start <= now && now < p.end)) continue;
+      if (!(p.start <= now + aheadMs && now < p.end)) continue;
       const id = `${p.block.title}|${dayKey(p.block.start)}`;
       const b = out.get(id) ?? {
         id,
@@ -108,7 +121,9 @@ export async function liveWatchJob(db: Db = getDb(), nowMs = Date.now(), check =
   const ends = loadLiveEnds(db);
   const lines: string[] = [];
   const status: WatchStatus = { lastRunAt: new Date(nowMs).toISOString(), watching: [], streamlink: null };
-  const onAir = blocksOnAir(plan, nowMs);
+  // the relay plays ads until the broadcast is online: it needs the status from before the start
+  const relayWaits = !!doc.settings.adsStreamUrl;
+  const onAir = blocksOnAir(plan, nowMs, relayWaits ? START_AHEAD_MS : 0);
   for (const id of counts().keys()) if (!onAir.some((b) => b.id === id)) counts().delete(id);
 
   for (const b of onAir) {
@@ -116,11 +131,18 @@ export async function liveWatchJob(db: Db = getDb(), nowMs = Date.now(), check =
     status.watching.push(row);
     if (ends[b.id]) { row.note = "ended"; continue; } // prettier-ignore
     if (!b.twitch) { row.note = "no Twitch channel set on the broadcast"; continue; } // prettier-ignore
-    if (nowMs < b.start + minLiveMinutes * MIN) { row.note = `checked after the first ${minLiveMinutes} min`; continue; } // prettier-ignore
+    const early = nowMs < b.start + minLiveMinutes * MIN;
+    if (early && !relayWaits) { row.note = `checked after the first ${minLiveMinutes} min`; continue; } // prettier-ignore
     const { online, detail } = await check(b.twitch);
     if (online === null) {
       row.note = detail;
       if (detail.startsWith("streamlink is not")) status.streamlink = detail;
+      continue;
+    }
+    recordTwitchStatus(b.twitch, online, nowMs);
+    if (early) {
+      // only for the relay: never ended in its first minutes (pre-show)
+      row.note = online ? "online" : nowMs < b.start ? "starts soon, not online yet (relay plays ads)" : "not online yet (relay plays ads)";
       continue;
     }
     if (online) {

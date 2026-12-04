@@ -11,7 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```sh
 npm run dev                 # http://localhost:3000; DB migrations run on start
 npm test                    # vitest (all *.test.ts)
-npx vitest run src/planner/planner.test.ts -t "upper final"   # one file / one test
+npx vitest run src/planner/planner.test.ts -t "best-of"   # one file / one test
 npm run typecheck           # next typegen && tsc --noEmit
 npm run lint
 npm run db:generate         # after editing src/db/schema.ts; commit the new drizzle/ file
@@ -52,7 +52,7 @@ Planner changes have to stay consistent across three places: `build.ts` (simulat
 
 - **Never store or display scores**: team names, times, best-of and stage only. This covers the DB, the guide and the fixtures.
 - **FILLER** is the pool of short clips (ads, bumpers) that close gaps. In the renderer, breaks must be padded with ErsatzTV `filler_kind="PostRoll"`; ErsatzTV folds PostRoll clips into the previous programme's guide entry. Ads must never be added as programmes (`add_count` on FILLER) or reach the screen as a pool's `fallback`, because ErsatzTV doesn't tag fallback items as filler.
-- Best-of: an upper final is always Bo3. Otherwise vlr's map-slot count; when unknown, Bo5 for a "Final" series, else Bo3 (`src/planner/blocks.ts`).
+- Best-of: vlr's map-slot count; when unknown, Bo5 for a "Final" series, else Bo3 (`src/planner/blocks.ts`).
 - Dispatcharr URLs are `http://`, never `https://` (config validation enforces this).
 - Every page, Server Action and API route checks the session through `src/auth/dal.ts`. `src/proxy.ts` only redirects requests that carry no session cookie at all.
 

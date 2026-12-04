@@ -166,6 +166,8 @@ export const anchoredShow = sqliteTable("anchored_show", {
   poolKey: text("pool_key").notNull(),
   time: text("time").notNull(),
   slidesAfterLive: integer("slides_after_live", { mode: "boolean" }).notNull(),
+  /** JSON array of weekdays ("mon"…); [] = every day. */
+  days: text("days", { mode: "json" }).$type<string[]>().notNull().default([]),
 });
 
 export const graphicsPreset = sqliteTable("graphics_preset", {

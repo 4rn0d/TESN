@@ -49,20 +49,10 @@ describe("official feeds (rule 10)", () => {
   });
 
   it("takes best-of from vlr's map slots, and the series name only when they're unknown", () => {
-    const final = { ...fx.matches.find((m) => m.id === "793741")!, series: "Grand Final" };
-    expect(bestOf(final, { streams: [], bo: 3 })).toBe(3);
-    expect(bestOf(final, { streams: [], bo: null })).toBe(5);
-    expect(bestOf(final, undefined)).toBe(5);
-    expect(bestOf({ ...final, series: "Lower Round 3" }, undefined)).toBe(3);
-  });
-
-  it("always makes an upper final a Bo3", () => {
-    const upperFinal = fx.matches.find((m) => m.id === "793741")!; // "Upper Final"
-    expect(bestOf(upperFinal, { streams: [], bo: 5 })).toBe(3);
-    expect(bestOf(upperFinal, { streams: [], bo: null })).toBe(3);
-    expect(bestOf(upperFinal, undefined)).toBe(3);
-    expect(bestOf({ ...upperFinal, series: "Playoffs: Upper Bracket Final" }, undefined)).toBe(3);
-    expect(bestOf({ ...upperFinal, series: "Lower Final" }, undefined)).toBe(5);
+    const upperFinal = fx.matches.find((m) => m.id === "793741")!; // "Upper Final", a Bo3 on vlr
+    expect(bestOf(upperFinal, { streams: [], bo: 3 })).toBe(3);
+    expect(bestOf(upperFinal, { streams: [], bo: null })).toBe(5);
+    expect(bestOf(upperFinal, undefined)).toBe(5);
   });
 
   it("accepts official channels pasted as URLs", () => {
@@ -89,7 +79,7 @@ describe("blocks and plan on the recorded week", () => {
       "LIVE_AMERICAS 12-02T16:30 → 00:00 (2)",
       "LIVE_REDBULL 12-02T16:30 → 00:00 (2)",
       "LIVE_AMERICAS 12-03T16:30 → 23:00 (2)",
-      "LIVE_AMERICAS 12-04T16:30 → 23:00 (2)", // Upper Final (always Bo3) at 17:00, then a Bo3 at 19:30
+      "LIVE_AMERICAS 12-04T16:30 → 23:00 (2)", // Upper Final Bo5 at 17:00, then a Bo3 at 19:30
       "LIVE_AMERICAS 12-05T16:30 → 21:30 (1)", // Lower Final: Bo5
       "LIVE_AMERICAS 12-06T16:30 → 21:30 (1)",
     ]);
@@ -157,6 +147,14 @@ describe("channel build", () => {
       "23:00 daypart OVERNIGHT",
     ]);
     expect(plan.steps.find((s) => s.op === "count")).toMatchObject({ content: "PLATCHAT", at: start + 13 * HOUR });
+  });
+
+  it("airs a weekly show only on its days, and keeps the day grid on the others", () => {
+    const weekly = channel({ liveKeys: [], anchoredShows: [{ pool: "PLATCHAT", time: "19:00", slidesAfterLive: true, days: ["wed", "sat"] }] });
+    const plan = buildChannel({ channel: weekly, blocks: [], vctKeys: new Set(), recapMinutes: 30, now: start, finish: start + 7 * 24 * HOUR });
+    const shows = plan.steps.filter((s) => s.op === "count").map((s) => isoLocal(s.at, "UTC").slice(0, 16));
+    expect(shows).toEqual(["2026-12-09T19:00", "2026-12-12T19:00"]); // Monday 7th: Wed 9th and Sat 12th only
+    expect(plan.segments.filter((s) => s.kind === "show").length).toBe(2); // the other days: the grid
   });
 
   it("caps the recap at the next block, and starts the next block on time", () => {

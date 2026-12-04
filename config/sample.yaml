@@ -9,6 +9,7 @@ settings:
   dispatcharrUrl: http://dispatcharr.lan:9191
   remoteStreamsDir: /remote_streams
   fillerQuery: ""
+  adsStreamUrl: ""
   alignMinutes: 15
   timezone: America/Toronto
 timing:
@@ -249,6 +250,7 @@ channels:
       - pool: PLATCHAT
         time: 19:00
         slidesAfterLive: true
+        days: []
 graphics:
   - name: Post Game results
     when: postgame

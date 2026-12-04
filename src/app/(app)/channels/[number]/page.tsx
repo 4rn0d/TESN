@@ -16,6 +16,7 @@ import { ROLE_OPTIONS } from "@/config/labels";
 import {
   POOL_KINDS,
   POOL_ORDERS,
+  WEEKDAYS,
   type AnchoredShowConfig,
   type ChannelConfig,
   type DaypartConfig,
@@ -66,7 +67,7 @@ async function Body({ params, searchParams }: PageProps<"/channels/[number]">) {
   const filler = doc.settings.fillerQuery;
   const usedBy = (key: string) => [
     ...ch.dayparts.filter((d) => d.pool === key || d.fallback === key).map((d) => d.label),
-    ...ch.anchoredShows.filter((a) => a.pool === key).map((a) => `${a.time} show`),
+    ...ch.anchoredShows.filter((a) => a.pool === key).map((a) => `${a.time} show (${showDays(a)})`),
   ];
 
   return (
@@ -145,7 +146,7 @@ async function Body({ params, searchParams }: PageProps<"/channels/[number]">) {
 
       <Section
         title="Anchored shows"
-        intro="One item of a pool at a fixed local time. If a live block covers it, it can slide to right after the recap."
+        intro="One item of a pool at a fixed local time, every day or on chosen days (weekly). If a live block covers it, it can slide to right after the recap."
       >
         <List>
           {ch.anchoredShows.map((a, i) => (
@@ -153,7 +154,7 @@ async function Body({ params, searchParams }: PageProps<"/channels/[number]">) {
               key={i}
               title={
                 <>
-                  <span className="font-mono text-sm tabular-nums">{a.time}</span> · {a.pool}
+                  <span className="font-mono text-sm tabular-nums">{a.time}</span> · {a.pool} · {showDays(a)}
                 </>
               }
               badges={a.slidesAfterLive ? <Badge>slides after live</Badge> : <Badge tone="warn">skipped if live</Badge>}
@@ -377,6 +378,11 @@ function DaypartForm({
   );
 }
 
+const DAY_LABELS: Record<(typeof WEEKDAYS)[number], string> = { sun: "Sun", mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat" };
+
+/** "daily", or the days it airs: "Mon, Thu". */
+const showDays = (a: AnchoredShowConfig) => (a.days.length ? a.days.map((d) => DAY_LABELS[d]).join(", ") : "daily");
+
 function AnchoredForm({
   channel,
   pools,
@@ -396,6 +402,16 @@ function AnchoredForm({
         <Select label="Pool" name="pool" options={pools} defaultValue={show?.pool} />
         <Field label="Local time" name="time" type="time" defaultValue={show?.time} />
       </Grid>
+      <fieldset className="flex flex-col gap-1">
+        <legend className="mb-1 text-sm font-medium">Days</legend>
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {/* Monday first, as a week reads */}
+          {[...WEEKDAYS.slice(1), WEEKDAYS[0]].map((d) => (
+            <Check key={d} name="days" value={d} label={DAY_LABELS[d]} defaultChecked={show?.days.includes(d) ?? false} />
+          ))}
+        </div>
+        <p className="text-xs text-zinc-500">None ticked: every day. Some ticked: only those days (a weekly show).</p>
+      </fieldset>
       <Check name="slidesAfterLive" label="Slide to after the recap when a live block covers it" defaultChecked={show?.slidesAfterLive ?? true} />
       <div>
         <Submit tone={show ? "quiet" : "primary"}>{show ? "Save show" : "Add show"}</Submit>

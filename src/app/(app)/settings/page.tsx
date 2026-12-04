@@ -83,6 +83,15 @@ async function Body({ searchParams }: Pick<PageProps<"/settings">, "searchParams
             placeholder="library_id:<ads library>"
             hint="Same syntax as ErsatzTV's search, e.g. library_name:&quot;Ads&quot;. Set: every channel's FILLER pool uses it. Empty: each channel keeps its own FILLER pool."
           />
+          <Field
+            label="Ads stream (until a broadcast is live)"
+            name="adsStreamUrl"
+            defaultValue={s.adsStreamUrl}
+            required={false}
+            mono
+            placeholder="http://<ersatztv host>:8409/iptv/channel/<ads channel>.ts"
+            hint="An ErsatzTV channel that plays only ads. Set: a live block plays it until its broadcast's Twitch channel is online (checked every 2 min), then switches to the live stream. The playout and guide don't change. Write each broadcast's remote stream again after setting or clearing it. Empty: the relay plays from the block's start, live or not."
+          />
           <Grid cols={3}>
             <Field
               label="Start programmes every (min)"

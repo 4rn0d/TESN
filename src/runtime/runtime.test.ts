@@ -6,7 +6,7 @@ import { classify, type VlrEvent } from "@/events/classify";
 import { planNetwork } from "@/planner/plan";
 import { toInstant } from "@/planner/time";
 import type { Match, MatchDetails } from "@/planner/types";
-import { blocksOnAir, readStreamlink, twitchName } from "./live-watch";
+import { blocksOnAir, readStreamlink, START_AHEAD_MS, twitchName } from "./live-watch";
 import { contentFor, liveSignature, rendererSteps } from "./plan-service";
 import { signatureDiff } from "./replan";
 import { channelIds, dropReplacementChars, parseXmltvTime, rewriteXmltv } from "./xmltv";
@@ -70,6 +70,8 @@ describe("live-end watch", () => {
     expect(americas.channels).toEqual(["102"]);
     expect(onAir.find((b) => b.liveKey === "LIVE_REDBULL")?.channels).toEqual(["101"]);
     expect(blocksOnAir(plan, at(firstLive.start) - 60_000).some((b) => b.liveKey === "LIVE_AMERICAS")).toBe(false);
+    // with an ads stream, a block about to start is checked already, so the relay knows at its start
+    expect(blocksOnAir(plan, at(firstLive.start) - 60_000, START_AHEAD_MS).some((b) => b.liveKey === "LIVE_AMERICAS")).toBe(true);
   });
 
   it("reads streamlink like the script: streams = online, 'No playable streams' = offline, else unsure", () => {

@@ -5,9 +5,12 @@ import {
   proposedSearch,
   relayUrl,
   remoteStreamPath,
+  remoteStreamUrl,
   remoteStreamYaml,
   searchedTitle,
 } from "@/relay/remote-stream";
+import { appBaseUrl } from "@/runtime/app-url";
+import { getServiceToken } from "@/runtime/token";
 import { Check, Code, Field, Hidden, Notice, Submit } from "../ui";
 
 const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
@@ -18,7 +21,7 @@ const pre = "mt-2 overflow-x-auto rounded bg-zinc-100 p-3 font-mono text-xs sele
  * then one button that checks the relay, writes the YAML into the Remote
  * Streams folder and records UUID, file and relay search on the feed.
  */
-export function RelayHelp({
+export async function RelayHelp({
   feed,
   settings,
   allFeeds,
@@ -40,6 +43,8 @@ export function RelayHelp({
     ? `https://twitch.tv/${feed.twitch}`
     : (feed.channels.find((c) => c !== "*")?.replace(/^(?!https?:\/\/)/, "https://") ?? "<stream URL>");
   const url = relayUrl(settings, feed.dispatcharrUuid);
+  // what the file points at: TESN Control's relay (ads until live) when an ads stream is set
+  const fileUrl = remoteStreamUrl(settings, feed.dispatcharrUuid, feed.liveKey, await appBaseUrl(), getServiceToken());
   const target = feed.remoteStreamYaml ?? remoteStreamPath(settings, title);
   const missing = [
     !settings.dispatcharrUrl && "Dispatcharr URL",
@@ -57,7 +62,7 @@ export function RelayHelp({
   const byHand = [
     `curl -s -o /dev/null -m 10 -w '%{http_code}\\n' ${shellQuote(url)}`,
     `sudo tee ${shellQuote(target ?? `<remote streams folder>/${title}.yml`)} > /dev/null <<'EOF'`,
-    remoteStreamYaml(url) + "EOF",
+    remoteStreamYaml(fileUrl) + "EOF",
   ].join("\n");
 
   return (
@@ -115,7 +120,14 @@ export function RelayHelp({
             </form>
           )}
           <p className="mt-2 text-xs text-zinc-500">The file it writes:</p>
-          <pre className={pre}>{remoteStreamYaml(url)}</pre>
+          <pre className={pre}>{remoteStreamYaml(fileUrl)}</pre>
+          {settings.adsStreamUrl && (
+            <p className="mt-2 text-xs text-zinc-500">
+              It points at TESN Control, which plays the ads stream (Settings → Filler) until{" "}
+              {feed.twitch ? <Code>twitch.tv/{feed.twitch}</Code> : "the broadcast's Twitch channel"} is online, then the
+              Dispatcharr relay.{!feed.twitch && " No Twitch channel is set on this broadcast, so it always plays the relay."}
+            </p>
+          )}
           <details className="mt-2">
             <summary className="cursor-pointer text-xs text-zinc-500">Or by hand, on the ErsatzTV host</summary>
             <pre className={pre}>{byHand}</pre>

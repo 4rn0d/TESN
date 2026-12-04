@@ -7,6 +7,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dispatcharrUrl: "",
   remoteStreamsDir: "",
   fillerQuery: "",
+  adsStreamUrl: "",
   alignMinutes: 15,
   timezone: "UTC",
 };
