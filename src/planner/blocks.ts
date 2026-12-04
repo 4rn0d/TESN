@@ -28,8 +28,15 @@ export function feedFor(urls: string[], feeds: FeedConfig[]): number | null {
   return any >= 0 ? any : null;
 }
 
-/** Best-of from vlr's map slots; when unknown, the scripts' rule: Bo5 for a "Final" series, else Bo3. */
-export const bestOf = (m: Match, d: MatchDetails | undefined) => d?.bo || (m.series.includes("Final") ? 5 : 3);
+/** An upper final is always a Bo3, whatever vlr's map slots say. */
+const UPPER_FINAL = /\bupper\s+(bracket\s+)?final\b/i;
+
+/**
+ * Best-of: Bo3 for an upper final (always); else vlr's map slots; when unknown,
+ * the scripts' rule: Bo5 for a "Final" series, else Bo3.
+ */
+export const bestOf = (m: Match, d: MatchDetails | undefined) =>
+  UPPER_FINAL.test(m.series) ? 3 : d?.bo || (m.series.includes("Final") ? 5 : 3);
 
 export type BlockInput = {
   /** Live events (classified), in priority order. */

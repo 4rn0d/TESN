@@ -49,10 +49,20 @@ describe("official feeds (rule 10)", () => {
   });
 
   it("takes best-of from vlr's map slots, and the series name only when they're unknown", () => {
-    const upperFinal = fx.matches.find((m) => m.id === "793741")!; // "Upper Final", a Bo3 on vlr
-    expect(bestOf(upperFinal, { streams: [], bo: 3 })).toBe(3);
-    expect(bestOf(upperFinal, { streams: [], bo: null })).toBe(5);
-    expect(bestOf(upperFinal, undefined)).toBe(5);
+    const final = { ...fx.matches.find((m) => m.id === "793741")!, series: "Grand Final" };
+    expect(bestOf(final, { streams: [], bo: 3 })).toBe(3);
+    expect(bestOf(final, { streams: [], bo: null })).toBe(5);
+    expect(bestOf(final, undefined)).toBe(5);
+    expect(bestOf({ ...final, series: "Lower Round 3" }, undefined)).toBe(3);
+  });
+
+  it("always makes an upper final a Bo3", () => {
+    const upperFinal = fx.matches.find((m) => m.id === "793741")!; // "Upper Final"
+    expect(bestOf(upperFinal, { streams: [], bo: 5 })).toBe(3);
+    expect(bestOf(upperFinal, { streams: [], bo: null })).toBe(3);
+    expect(bestOf(upperFinal, undefined)).toBe(3);
+    expect(bestOf({ ...upperFinal, series: "Playoffs: Upper Bracket Final" }, undefined)).toBe(3);
+    expect(bestOf({ ...upperFinal, series: "Lower Final" }, undefined)).toBe(5);
   });
 
   it("accepts official channels pasted as URLs", () => {
@@ -79,7 +89,7 @@ describe("blocks and plan on the recorded week", () => {
       "LIVE_AMERICAS 12-02T16:30 → 00:00 (2)",
       "LIVE_REDBULL 12-02T16:30 → 00:00 (2)",
       "LIVE_AMERICAS 12-03T16:30 → 23:00 (2)",
-      "LIVE_AMERICAS 12-04T16:30 → 23:00 (2)", // Upper Final Bo5 at 17:00, then a Bo3 at 19:30
+      "LIVE_AMERICAS 12-04T16:30 → 23:00 (2)", // Upper Final (always Bo3) at 17:00, then a Bo3 at 19:30
       "LIVE_AMERICAS 12-05T16:30 → 21:30 (1)", // Lower Final: Bo5
       "LIVE_AMERICAS 12-06T16:30 → 21:30 (1)",
     ]);
