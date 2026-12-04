@@ -12,6 +12,8 @@ RUN npm ci
 
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
+# release version or commit sha (CI), baked into the UI by next.config.ts
+ARG TESN_VERSION
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .

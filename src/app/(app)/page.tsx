@@ -129,7 +129,7 @@ async function Body() {
           <dt className="text-zinc-500">Signed in as</dt>
           <dd>{me.username}</dd>
           <dt className="text-zinc-500">Version</dt>
-          <dd className="font-mono">{process.env.TESN_VERSION ?? "dev"}</dd>
+          <dd className="font-mono">{process.env.TESN_VERSION}</dd>
           <dt className="text-zinc-500">Database</dt>
           <dd className="font-mono break-all">
             {db.ok ? `${db.path} · ${db.migrations} migration(s)` : `error: ${db.error}`}

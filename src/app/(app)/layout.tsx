@@ -31,7 +31,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-full flex-1 flex-col font-sans md:flex-row">
       <aside className="flex shrink-0 flex-col gap-1 border-b border-zinc-200 p-4 md:sticky md:top-0 md:h-screen md:w-56 md:overflow-y-auto md:border-b-0 md:border-r dark:border-zinc-800">
-        <p className="mb-3 px-3 text-sm font-semibold tracking-tight">TESN Control</p>
+        <p className="mb-3 flex items-baseline gap-2 px-3 text-sm font-semibold tracking-tight">
+          TESN Control
+          <span className="font-mono text-xs font-normal text-zinc-400" title="Version">
+            v{process.env.TESN_VERSION}
+          </span>
+        </p>
         <nav className="flex flex-wrap gap-x-1 gap-y-4 md:flex-col">
           {NAV.map((g, i) => (
             <div key={i} className="flex flex-wrap gap-1 md:flex-col">

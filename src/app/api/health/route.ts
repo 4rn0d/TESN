@@ -8,7 +8,7 @@ export async function GET() {
   return Response.json(
     {
       app: "tesn-control",
-      version: process.env.TESN_VERSION ?? "dev",
+      version: process.env.TESN_VERSION,
       db: db.ok ? { ok: true, migrations: db.migrations } : { ok: false },
     },
     { status: db.ok ? 200 : 503 },

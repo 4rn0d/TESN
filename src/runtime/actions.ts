@@ -15,7 +15,7 @@ const fail = (msg: string) => back(`error=${encodeURIComponent(msg)}`);
 export async function rotateToken() {
   await requireUser();
   rotateServiceToken();
-  ok("New service token. Update /config/tesn/render.json in ErsatzTV and the guide URL in Jellyfin: the old token no longer works.");
+  ok("New service token. Update render.json in ErsatzTV and the guide URL in your media server: the old token no longer works.");
 }
 
 export async function resetChannelNow(form: FormData) {
