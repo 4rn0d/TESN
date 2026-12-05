@@ -6,7 +6,9 @@ import {
   classificationSchema,
   configSchema,
   describeIssues,
+  liveShowsSchema,
   liveWatchSchema,
+  showSchema,
   regionSchema,
   subregionSchema,
   settingsSchema,
@@ -18,7 +20,9 @@ import {
 } from "./schema";
 import {
   DEFAULT_CLASSIFICATION,
+  DEFAULT_LIVE_SHOWS,
   DEFAULT_LIVE_WATCH,
+  DEFAULT_SHOWS,
   DEFAULT_REGIONS,
   DEFAULT_SETTINGS,
   DEFAULT_TIMING,
@@ -118,6 +122,8 @@ export function loadConfig(db: Db = getDb()): ConfigDoc {
         .filter((a) => a.channelId === c.id)
         .map((a) => ({ pool: a.poolKey, time: a.time, slidesAfterLive: a.slidesAfterLive, days: a.days as AnchoredShowConfig["days"] })),
     })),
+    shows: readGroup(db, "shows", z.array(showSchema), DEFAULT_SHOWS),
+    liveShows: readGroup(db, "liveShows", liveShowsSchema, DEFAULT_LIVE_SHOWS),
     graphics: graphics.map((g) => ({
       name: g.name,
       when: g.when,
@@ -148,6 +154,8 @@ export function saveConfig(input: unknown, db: Db = getDb()): SaveResult {
       ["liveWatch", doc.liveWatch],
       ["classification", doc.classification],
       ["regions", doc.regions.map(regionFields)],
+      ["shows", doc.shows],
+      ["liveShows", doc.liveShows],
     ] as const) {
       const json = JSON.stringify(value);
       const updatedAt = new Date().toISOString();

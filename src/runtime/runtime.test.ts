@@ -33,6 +33,14 @@ describe("renderer plan", () => {
     expect(content.dayparts.length).toBe(vct.channel.dayparts.length);
   });
 
+  it("declares POSTGAME last (RECAP's query), so the other pools keep their shuffle seeds", () => {
+    const keys = content.pools.map((p) => p.key);
+    expect(keys.at(-1)).toBe("POSTGAME");
+    const recap = content.pools.find((p) => p.key === "RECAP")!;
+    expect(content.pools.at(-1)).toEqual({ ...recap, key: "POSTGAME" });
+    expect(content.stableShuffle).toBe(true);
+  });
+
   it("uses Settings → Filler as every channel's FILLER pool when set", () => {
     const own = content.pools.find((p) => p.key === "FILLER");
     expect(own?.query).toBe("library_id:18");
@@ -125,6 +133,33 @@ describe("XMLTV", () => {
     expect(prog).toContain('<icon src="http://x/logo.png" />');
     expect(prog.trim().endsWith("<live />\n  </programme>")).toBe(true);
     expect(xml).toContain('<title lang="en">VCT Recap</title>');
+  });
+
+  it("gives a custom show's programme its description and categories, and leaves its title", () => {
+    // 102's morning daypart airs Best of VCT: the next day at 06:00
+    const showDoc = {
+      ...doc,
+      channels: doc.channels.map((c) =>
+        c.role === "vct" ? { ...c, dayparts: c.dayparts.map((d) => (d.label === "MORNING" ? { ...d, pool: "BEST_OF_VCT" } : d)) } : c,
+      ),
+    };
+    const p2 = planNetwork({ doc: showDoc, events, matches: fx.matches, details: new Map(Object.entries(fx.details)), now: Date.parse(fx.capturedAt) });
+    const seg = p2.channels.find((c) => c.channel.role === "vct")!.segments.find((s) => s.label === "Best of VCT")!;
+    const xml = `<tv><channel id="C102.66.ersatztv.org"><display-name>102</display-name></channel>
+  <programme start="${xmltvTime(at(seg.start) + 60_000)}" stop="${xmltvTime(at(seg.end))}" channel="C102.66.ersatztv.org">
+    <title lang="en">Best of VCT</title>
+    <desc lang="en">Item description</desc>
+    <category lang="en">Movie</category>
+  </programme>
+</tv>`;
+    const out = rewriteXmltv(xml, p2);
+    expect(out.shows).toBe(1);
+    const prog = /<programme[\s\S]*?<\/programme>/.exec(out.xml)![0];
+    expect(prog).toContain('<title lang="en">Best of VCT</title>');
+    expect(prog).toContain('<desc lang="en">The best of VCT, old and new.</desc>');
+    expect(prog).toContain('<category lang="en">Esports</category>');
+    expect(prog).not.toContain("Movie");
+    expect(prog).not.toContain("Item description");
   });
 
   it("never writes a score", () => {

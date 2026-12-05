@@ -6,7 +6,8 @@ and calls the matching etv_client method for each, in order:
 
   define_content  GET  <app>/api/etv/<channel>/content   -> add_search / add_collection
   build_playout   GET  <app>/api/etv/<channel>/plan?from=<current>&to=<finish>
-                  -> pad_until_exact / add_count / start_epg_group / stop_epg_group
+                  -> pad_until_exact / add_count / start_epg_group / stop_epg_group,
+                     and custom shows (op "show": rundown, ad breaks, ending; run_show)
 
 App unreachable: replays the last plan saved in /config/tesn/plan_<channel>.json
 (steps already in the past are skipped); none saved: fills with the channel's
@@ -121,6 +122,7 @@ class Renderer:
         self.channel = str(channel)
         self.content = None
         self.declared = set()
+        self.alias = {}  # pool key -> key of the playlist that wraps it (stable shuffle)
         self.tz = None
         self.filler_kind = True  # off after ErsatzTV (or an old etv_client) refuses it
 
@@ -145,6 +147,10 @@ class Renderer:
         from etv_client.models import PlayoutContext
         return result if isinstance(result, PlayoutContext) else api.get_context(build_id)
 
+    def ref(self, key):
+        """What ErsatzTV knows the pool as: its playlist wrapper when there is one."""
+        return self.alias.get(key, key)
+
     def usable(self, key, fallback):
         if key in self.declared:
             return key
@@ -162,9 +168,9 @@ class Renderer:
             # stop short instead, and let the FILLER step after it close the gap as a break
             fb = key
         kw = dict(
-            content=key,
+            content=self.ref(key),
             when=when.isoformat(),
-            fallback=fb,
+            fallback=self.ref(fb),
             trim=trim,
             stop_before_end=stop_before_end,
             custom_title=title,
@@ -210,7 +216,7 @@ class Renderer:
                 # ads are never programmes: one break, flagged as filler, to the end
                 return self.pad(api, build_id, FILLER, until, fallback=FILLER, trim=True)
             try:
-                ms = int(api.peek_next(build_id, key).milliseconds)
+                ms = int(api.peek_next(build_id, self.ref(key)).milliseconds)
             except Exception as e:
                 if key != fallback and fallback == FILLER:
                     self.log(f"!! {key} has nothing next ({e!r}); break until {until:%H:%M}"[:300])
@@ -224,7 +230,7 @@ class Renderer:
                 self.log(f"   {now:%H:%M} next {key} item ({ms // 60000} min) doesn't fit before {until:%H:%M}")
                 # the next item doesn't fit: ErsatzTV's own whole-items pad (fallback included), as before
                 return self.pad(api, build_id, key, until, fallback=fallback, trim=False)
-            ctx = self.ctx(api, build_id, api.add_count(build_id, PlayoutCount(content=key, count=1)))
+            ctx = self.ctx(api, build_id, api.add_count(build_id, PlayoutCount(content=self.ref(key), count=1)))
             after = self.now(ctx)
             if after <= now:
                 break
@@ -240,6 +246,164 @@ class Renderer:
         if mark - now >= timedelta(seconds=1):
             ctx = self.pad(api, build_id, FILLER, mark, fallback=FILLER, trim=True)
         return ctx
+
+    # ---- custom shows (op "show", see src/planner/shows.ts) ---------------------
+
+    def peek_ms(self, api, build_id, key):
+        """Length of `key`'s next item in ms, or None when it has nothing (or isn't declared)."""
+        if key not in self.declared:
+            return None
+        try:
+            ms = int(api.peek_next(build_id, self.ref(key)).milliseconds)
+            return ms if ms > 0 else None
+        except Exception:
+            return None
+
+    def count_one(self, api, build_id, key, filler=False):
+        """One whole item; `filler`: an ad, flagged as filler like the breaks."""
+        from etv_client.models import PlayoutCount
+        if filler and self.filler_kind:
+            try:
+                return self.ctx(api, build_id, api.add_count(build_id, PlayoutCount(content=self.ref(key), count=1,
+                                                                                   filler_kind=FILLER_KIND)))
+            except Exception as e:
+                self.filler_kind = False
+                self.log(f"!! filler kind {FILLER_KIND} refused on an ad ({e!r})"[:400])
+        return self.ctx(api, build_id, api.add_count(build_id, PlayoutCount(content=self.ref(key), count=1)))
+
+    def ad_break(self, api, build_id, ctx, lo, hi):
+        """Whole ads (FILLER) until the break lasts at least `lo` seconds, never more than `hi`."""
+        total = 0.0
+        for _ in range(200):
+            if total >= lo:
+                break
+            ms = self.peek_ms(api, build_id, FILLER)
+            if ms is None or total + ms / 1000 > hi:
+                break
+            before = self.now(ctx)
+            ctx = self.count_one(api, build_id, FILLER, filler=True)
+            got = (self.now(ctx) - before).total_seconds()
+            if got <= 0:
+                break
+            total += got
+        return ctx
+
+    def graphics(self, api, build_id, g, on):
+        try:
+            if on:
+                from etv_client.models import ControlGraphicsOn
+                api.graphics_on(build_id, ControlGraphicsOn(graphics=g["elements"], variables=g.get("variables") or {}))
+            else:
+                from etv_client.models import ControlGraphicsOff
+                api.graphics_off(build_id, ControlGraphicsOff(graphics=g["elements"]))
+        except Exception as e:
+            self.log(f"!! graphics {'on' if on else 'off'} failed ({e!r}); the show airs without them"[:300])
+
+    def run_show(self, api, build_id, ctx, s):
+        """One show, one guide entry, until s["until"]: the first candidate whose pools have
+        items (poolHasItems), its rundown with ad breaks, then its ending."""
+        from etv_client.models import ControlStartEpgGroup
+        until = datetime.fromisoformat(s["until"])
+        show = None
+        for c in s["candidates"]:
+            if not c.get("requireItems") or all(self.peek_ms(api, build_id, seg["pool"]) for seg in c["segments"]):
+                show = c
+                break
+            self.log(f"   show {c['key']}: a pool has nothing; trying the next one")
+        if show is None:
+            fb = s.get("fallback") or FILLER
+            ctx = self.pad(api, build_id, fb, until, fallback=fb, trim=False)
+            if self.now(ctx) < until - timedelta(seconds=1):
+                ctx = self.pad(api, build_id, FILLER, until, fallback=FILLER, trim=True)
+            return ctx
+        self.log(f"{self.now(ctx):%a %H:%M}-{until:%H:%M} show {show['key']}: {show['title']}"[:300])
+        api.start_epg_group(build_id, ControlStartEpgGroup(advance=True, custom_title=show["title"]))
+        g = show.get("graphics")
+        if g:
+            self.graphics(api, build_id, g, True)
+        try:
+            ctx = self.show_body(api, build_id, self.ctx(api, build_id, None), show, until)
+        finally:
+            if g:
+                self.graphics(api, build_id, g, False)
+            api.stop_epg_group(build_id)
+        return self.ctx(api, build_id, None)
+
+    def show_body(self, api, build_id, ctx, show, until):
+        brk = show.get("breaks")
+        overrun = show["ending"] == "overrun"
+        played = 0
+        last = None
+        for seg in show["segments"]:
+            key = seg["pool"]
+            fb = seg.get("fallback")
+            seg_end = until
+            if seg["mode"] == "minutes":
+                seg_end = min(until, self.now(ctx) + timedelta(minutes=seg["n"]))
+            left = seg["n"] if seg["mode"] == "count" else None
+            first = True
+            for _ in range(500):
+                if ctx.is_done or (left is not None and left <= 0):
+                    break
+                now = self.now(ctx)
+                ms = self.peek_ms(api, build_id, key)
+                if ms is None and fb and fb not in (key, FILLER) and fb in self.declared:
+                    self.log(f"   {key} has nothing next; {fb} instead")
+                    key = fb
+                    continue
+                if ms is None:
+                    break
+                item = timedelta(milliseconds=ms)
+                want_break = bool(brk) and played > 0 and (brk["between"] == "items" or first)
+                lo = timedelta(seconds=brk["minSeconds"]) if want_break else timedelta(0)
+                # an overrun show plays all its counted items, past the slot's end if need be (its natural length)
+                fits = now + lo + item <= seg_end or (overrun and left is not None)
+                if not fits:
+                    break
+                if want_break:
+                    target = brk["minSeconds"]
+                    after = now + lo + item
+                    # probably the last item that fits (the next one as long): give this break the
+                    # spare time, up to its maximum, so the gap left for the ending stays small
+                    if seg_end is until and after + lo + item > until:
+                        target = min(brk["maxSeconds"], brk["minSeconds"] + (until - after).total_seconds())
+                    room = (seg_end - now - item).total_seconds() if not overrun else brk["maxSeconds"]
+                    ctx = self.ad_break(api, build_id, ctx, target, min(brk["maxSeconds"], max(room, 0)))
+                before = self.now(ctx)
+                ctx = self.count_one(api, build_id, key)
+                if self.now(ctx) <= before:
+                    break
+                played += 1
+                first = False
+                last = key
+                if left is not None:
+                    left -= 1
+        return self.show_ending(api, build_id, ctx, show, until, last)
+
+    def show_ending(self, api, build_id, ctx, show, until, last):
+        now = self.now(ctx)
+        if ctx.is_done or now >= until - timedelta(seconds=1):
+            return ctx
+        ending = show["ending"]
+        pool = last or show["segments"][-1]["pool"]
+        if ending == "overrun":
+            if self.peek_ms(api, build_id, pool):
+                return self.count_one(api, build_id, pool)  # ends after it, past `until`
+            ending = "ads"
+        if ending == "cut" and pool in self.declared:
+            return self.pad(api, build_id, pool, until, fallback=pool, trim=True)
+        bumper = show.get("bumper")
+        if ending == "bumper" and bumper:
+            ms = self.peek_ms(api, build_id, bumper)
+            if ms and now + timedelta(milliseconds=ms) <= until:
+                at = until - timedelta(milliseconds=ms)
+                if at - now >= timedelta(seconds=1):
+                    ctx = self.pad(api, build_id, FILLER, at, fallback=FILLER, trim=True)
+                ctx = self.count_one(api, build_id, bumper)
+                if self.now(ctx) < until - timedelta(seconds=1):
+                    ctx = self.pad(api, build_id, FILLER, until, fallback=FILLER, trim=True)
+                return ctx
+        return self.pad(api, build_id, FILLER, until, fallback=FILLER, trim=True)
 
     # ---- hooks --------------------------------------------------------------
 
@@ -270,7 +434,34 @@ class Renderer:
                 self.declared.add(p["key"])
             except Exception as e:
                 self.log(f"!! content {p['key']} FAILED ({p['query']!r}): {e!r}"[:400])
-        self.log(f"content: {len(self.declared)}/{len(self.content['pools'])} pools declared (etv_client {_client_version()})")
+        if self.content.get("stableShuffle"):
+            self.wrap_shuffled(api, build_id)
+        self.log(f"content: {len(self.declared)}/{len(self.content['pools'])} pools declared"
+                 + (f", {len(self.alias)} as playlists" if self.alias else "") + f" (etv_client {_client_version()})")
+
+    def wrap_shuffled(self, api, build_id):
+        """Each shuffled pool (FILLER aside) behind a one-entry playlist, declared after every
+        pool so their shuffle seeds don't move. ErsatzTV restores a playlist's seed from its
+        history on a reset, and a search's only by index: wrapped, a reset rebuilds the same items."""
+        try:
+            from etv_client.models import ContentCreatePlaylist, PlaylistItem
+        except Exception as e:
+            self.log(f"!! no playlists in this etv_client ({e!r}); shuffled pools stay plain searches"[:300])
+            return
+        for p in self.content["pools"]:
+            key = p["key"]
+            if p.get("order") != "shuffle" or key == FILLER or key not in self.declared:
+                continue
+            try:
+                api.peek_next(build_id, key)
+            except Exception:
+                continue  # empty pool: left as it is (fallbacks handle it as before)
+            wrapper = f"{key}__PL"
+            try:
+                api.create_playlist(build_id, ContentCreatePlaylist(key=wrapper, items=[PlaylistItem(content=key, count=1)]))
+                self.alias[key] = wrapper
+            except Exception as e:
+                self.log(f"!! playlist for {key} FAILED ({e!r}); it stays a plain search"[:400])
 
     def reset_playout(self, api, context, build_id):
         return None  # start from the current time
@@ -316,7 +507,7 @@ class Renderer:
         now = self.now(ctx)
         first = 0
         for i, s in enumerate(steps):
-            if s["op"] == "pad" and datetime.fromisoformat(s["until"]) <= now + timedelta(seconds=1):
+            if s["op"] in ("pad", "show") and datetime.fromisoformat(s["until"]) <= now + timedelta(seconds=1):
                 first = i + 1
         group_open = False
         prev = None
@@ -347,10 +538,13 @@ class Renderer:
                         if self.now(ctx) >= until - timedelta(seconds=30):
                             break
                         ctx = self.pad(api, build_id, key, until, fallback=key, trim=True, title=fill.get("title"))
+            elif op == "show":
+                if self.now(ctx) < datetime.fromisoformat(s["until"]) - timedelta(seconds=1):
+                    ctx = self.run_show(api, build_id, ctx, s)
             elif op == "count":
                 key = self.usable(s["content"], None)
                 if key:
-                    ctx = self.ctx(api, build_id, api.add_count(build_id, PlayoutCount(content=key, count=s["count"])))
+                    ctx = self.ctx(api, build_id, api.add_count(build_id, PlayoutCount(content=self.ref(key), count=s["count"])))
                     if self.align() and not ctx.is_done:
                         # a show (Plat Chat...) ends off the mark: break until the next one, but never
                         # past where the plan's next pad must land (a live start, a show anchor)

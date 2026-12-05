@@ -2,7 +2,9 @@ import type { ConfigDoc } from "@/config/schema";
 import type { ResolvedEvent } from "@/events/classify";
 import { buildBlocks } from "./blocks";
 import { buildChannel, type ChannelPlan, type SimModel } from "./build";
-import { DAY, isoUtc, toInstant, toWall } from "./time";
+import { DEFAULT_LIVE_SHOWS, DEFAULT_SHOWS } from "@/config/defaults";
+import { dayInfo, type DayInfo } from "./shows";
+import { DAY, dayKey, isoUtc, parseVlrTimestamp, toInstant, toWall } from "./time";
 import type { Block, Match, MatchDetails, Step } from "./types";
 
 export type NetworkPlan = {
@@ -12,10 +14,12 @@ export type NetworkPlan = {
   to: number;
   blocks: Block[];
   channels: ChannelPlan[];
+  /** Matches (team names, times) and live days per local day: show conditions and templates. */
+  days: DayInfo;
 };
 
 export type PlanInput = {
-  doc: Pick<ConfigDoc, "settings" | "timing" | "channels">;
+  doc: Pick<ConfigDoc, "settings" | "timing" | "channels"> & Partial<Pick<ConfigDoc, "shows" | "liveShows" | "graphics">>;
   events: ResolvedEvent[];
   matches: Match[];
   details: Map<string, MatchDetails>;
@@ -35,10 +39,18 @@ export function planNetwork({ doc, events, matches, details, now, days = 3, to: 
   const to = toInstantMs !== undefined ? toWall(toInstantMs, tz) : from + days * DAY;
   const blocks = buildBlocks({ events, matches, details, timing: doc.timing, tz, now: from, until: to, liveEnds });
   const vctKeys = new Set(doc.channels.find((c) => c.role === "vct")?.liveKeys ?? []);
+  // the live events' matches by local day (team names and times only)
+  const live = new Set(events.filter((e) => e.live).map((e) => e.vlrEventId));
+  const dayMatches = matches.flatMap((m) => {
+    const at = m.timestamp && live.has(m.eventId) ? parseVlrTimestamp(m.timestamp) : null;
+    return at === null ? [] : [{ start: toWall(at, tz), team1: m.team1, team2: m.team2, series: m.series }];
+  });
+  const byDay = dayInfo(dayMatches, blocks.map((b) => dayKey(b.start)));
+  const shows = { shows: doc.shows ?? DEFAULT_SHOWS, liveShows: doc.liveShows ?? DEFAULT_LIVE_SHOWS, graphics: doc.graphics ?? [], days: byDay };
   const channels = doc.channels.map((channel) =>
-    buildChannel({ channel, blocks, vctKeys, recapMinutes: doc.timing.recapMinutes, now: from, finish: to, sim }),
+    buildChannel({ channel, blocks, vctKeys, recapMinutes: doc.timing.recapMinutes, now: from, finish: to, sim, shows }),
   );
-  return { tz, from, to, blocks, channels };
+  return { tz, from, to, blocks, channels, days: byDay };
 }
 
 /** Steps with UTC instants, as JSON: what the renderer fetches, and what the P2 gate compares. */
@@ -54,6 +66,8 @@ export function stepsJson(steps: Step[], tz: string) {
         return { op: s.op, at: at(s.at), title: s.title };
       case "epg_stop":
         return { op: s.op, at: at(s.at) };
+      case "show":
+        return { op: s.op, at: at(s.at), until: at(s.until), candidates: s.candidates, fallback: s.fallback };
     }
   });
 }

@@ -64,6 +64,8 @@ async function Body({ params, searchParams }: PageProps<"/channels/[number]">) {
   if (!ch) notFound();
   const feeds = feedEntries(doc);
   const poolKeys = ch.pools.map((p) => p.key);
+  /** What a daypart or an anchored show can air: a pool, or a show (Shows page). */
+  const airable = [...poolKeys, ...doc.shows.map((s) => ({ value: s.key, label: `${s.title} (show)` }))];
   const filler = doc.settings.fillerQuery;
   const usedBy = (key: string) => [
     ...ch.dayparts.filter((d) => d.pool === key || d.fallback === key).map((d) => d.label),
@@ -133,12 +135,12 @@ async function Body({ params, searchParams }: PageProps<"/channels/[number]">) {
                 }
                 meta={`${d.pool}, falls back to ${d.fallback}`}
               >
-                <DaypartForm channel={ch.number} pools={poolKeys} daypart={d} index={i} />
+                <DaypartForm channel={ch.number} pools={poolKeys} airable={airable} daypart={d} index={i} />
                 <DeleteRow action={deleteDaypart} channel={ch.number} index={i} label="Delete daypart" />
               </Disclosure>
             ))}
             <Disclosure title="Add a daypart">
-              <DaypartForm channel={ch.number} pools={poolKeys} />
+              <DaypartForm channel={ch.number} pools={poolKeys} airable={airable} />
             </Disclosure>
           </List>
         </div>
@@ -146,7 +148,7 @@ async function Body({ params, searchParams }: PageProps<"/channels/[number]">) {
 
       <Section
         title="Anchored shows"
-        intro="One item of a pool at a fixed local time, every day or on chosen days (weekly). If a live block covers it, it can slide to right after the recap."
+        intro="One item of a pool, or a show (for its length), at a fixed local time, every day or on chosen days (weekly). If a live block covers it, it can slide to right after the recap."
       >
         <List>
           {ch.anchoredShows.map((a, i) => (
@@ -159,12 +161,12 @@ async function Body({ params, searchParams }: PageProps<"/channels/[number]">) {
               }
               badges={a.slidesAfterLive ? <Badge>slides after live</Badge> : <Badge tone="warn">skipped if live</Badge>}
             >
-              <AnchoredForm channel={ch.number} pools={poolKeys} show={a} index={i} />
+              <AnchoredForm channel={ch.number} pools={airable} show={a} index={i} />
               <DeleteRow action={deleteAnchoredShow} channel={ch.number} index={i} label="Delete show" />
             </Disclosure>
           ))}
           <Disclosure title="Add an anchored show">
-            <AnchoredForm channel={ch.number} pools={poolKeys} />
+            <AnchoredForm channel={ch.number} pools={airable} />
           </Disclosure>
         </List>
       </Section>
@@ -353,9 +355,11 @@ function DaypartForm({
   pools,
   daypart,
   index,
+  airable,
 }: {
   channel: string;
   pools: string[];
+  airable: (string | { value: string; label: string })[];
   daypart?: DaypartConfig;
   index?: number;
 }) {
@@ -368,7 +372,7 @@ function DaypartForm({
         <Field label="To hour" name="end" type="number" min={0} max={30} defaultValue={daypart?.end} placeholder="12" />
         <Field label="Label" name="label" defaultValue={daypart?.label} mono placeholder="MORNING" />
         <div />
-        <Select label="Pool" name="pool" options={pools} defaultValue={daypart?.pool} />
+        <Select label="Pool or show" name="pool" options={airable} defaultValue={daypart?.pool} />
         <Select label="Fallback when it runs out" name="fallback" options={pools} defaultValue={daypart?.fallback} />
       </Grid>
       <div>
@@ -390,7 +394,7 @@ function AnchoredForm({
   index,
 }: {
   channel: string;
-  pools: string[];
+  pools: (string | { value: string; label: string })[];
   show?: AnchoredShowConfig;
   index?: number;
 }) {
@@ -399,7 +403,7 @@ function AnchoredForm({
       <Hidden name="channel" value={channel} />
       <Hidden name="index" value={index ?? ""} />
       <Grid cols={3}>
-        <Select label="Pool" name="pool" options={pools} defaultValue={show?.pool} />
+        <Select label="Pool or show" name="pool" options={pools} defaultValue={show?.pool} />
         <Field label="Local time" name="time" type="time" defaultValue={show?.time} />
       </Grid>
       <fieldset className="flex flex-col gap-1">

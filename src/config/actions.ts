@@ -5,7 +5,19 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/auth/dal";
 import { refreshEvents } from "@/events/discover";
 import { parseConfigText } from "./io";
-import { allFeeds, WEEKDAYS, type ChannelConfig, type ConfigDoc, type EventOverride, type FeedConfig } from "./schema";
+import { parseRundown } from "./rundown";
+import {
+  allFeeds,
+  SHOW_BREAKS_BETWEEN,
+  SHOW_CONDITIONS,
+  SHOW_ENDINGS,
+  WEEKDAYS,
+  type ChannelConfig,
+  type ConfigDoc,
+  type EventOverride,
+  type FeedConfig,
+  type ShowConfig,
+} from "./schema";
 import { loadConfig, saveConfig, updateConfig, type SaveResult } from "./store";
 import { isSafeTitle, relayUrl, remoteStreamUrl, remoteStreamYaml, searchedTitle } from "@/relay/remote-stream";
 import { appBaseUrl } from "@/runtime/app-url";
@@ -615,6 +627,84 @@ export async function deleteAnchoredShow(f: FormData) {
   await onChannel(f, (c) => {
     c.anchoredShows.splice(idx(f), 1);
   }, "Anchored show deleted.");
+}
+
+// ---- shows ----------------------------------------------------------------------
+
+const oneOf = <T extends string>(v: string, options: readonly T[], fallback: T): T => (options.includes(v as T) ? (v as T) : fallback);
+
+export async function saveShow(f: FormData) {
+  const original = str(f, "original");
+  await edit("/shows", (doc) => {
+    const rundown = parseRundown(str(f, "rundown"));
+    if (typeof rundown === "string") return rundown;
+    const show: ShowConfig = {
+      key: str(f, "key").toUpperCase(),
+      title: str(f, "title"),
+      description: str(f, "description"),
+      categories: str(f, "categories")
+        .split(",")
+        .map((c) => c.trim())
+        .filter(Boolean),
+      minutes: num(f, "minutes"),
+      rundown,
+      breaks: {
+        between: oneOf(str(f, "between"), SHOW_BREAKS_BETWEEN, "none"),
+        minSeconds: num(f, "minSeconds"),
+        maxSeconds: num(f, "maxSeconds"),
+      },
+      ending: oneOf(str(f, "ending"), SHOW_ENDINGS, "ads"),
+      bumperPool: opt(f, "bumperPool"),
+      when: oneOf(str(f, "when"), SHOW_CONDITIONS, "always"),
+      otherwise: opt(f, "otherwise"),
+      graphics: opt(f, "graphics"),
+    };
+    if (!original) {
+      doc.shows.push(show);
+      return;
+    }
+    const i = doc.shows.findIndex((s) => s.key === original);
+    if (i < 0) return `Show ${original} no longer exists`;
+    doc.shows[i] = show;
+    // renamed: follow it everywhere it is placed
+    if (show.key !== original) {
+      const ren = (k: string) => (k === original ? show.key : k);
+      for (const c of doc.channels) {
+        c.dayparts = c.dayparts.map((d) => ({ ...d, pool: ren(d.pool) }));
+        c.anchoredShows = c.anchoredShows.map((a) => ({ ...a, pool: ren(a.pool) }));
+      }
+      doc.shows = doc.shows.map((s) => ({ ...s, otherwise: s.otherwise && ren(s.otherwise) }));
+      const ls = doc.liveShows;
+      doc.liveShows = { ...ls, pregame: ls.pregame && ren(ls.pregame), recap: ls.recap && ren(ls.recap), postgame: ren(ls.postgame) };
+    }
+  });
+}
+
+export async function deleteShow(f: FormData) {
+  const key = str(f, "original");
+  await edit("/shows", (doc) => {
+    const uses = [
+      ...doc.channels.flatMap((c) => [
+        ...c.dayparts.filter((d) => d.pool === key).map((d) => `channel ${c.number}'s ${d.label} daypart`),
+        ...c.anchoredShows.filter((a) => a.pool === key).map((a) => `channel ${c.number}'s ${a.time} anchored show`),
+      ]),
+      ...doc.shows.filter((s) => s.otherwise === key).map((s) => `show ${s.key} (otherwise)`),
+      ...(["pregame", "recap", "postgame"] as const).filter((k) => doc.liveShows[k] === key).map((k) => `the ${k} slot`),
+    ];
+    if (uses.length) return `Show ${key} is still used by ${uses.join(", ")}: change those first`;
+    doc.shows = doc.shows.filter((s) => s.key !== key);
+  }, `Show ${key} deleted.`);
+}
+
+export async function saveLiveShows(f: FormData) {
+  await edit("/shows", (doc) => {
+    doc.liveShows = {
+      pregame: opt(f, "pregame"),
+      pregameMinutes: num(f, "pregameMinutes"),
+      recap: opt(f, "recap"),
+      postgame: str(f, "postgame"),
+    };
+  }, "Live-block shows saved.");
 }
 
 // ---- graphics -----------------------------------------------------------------

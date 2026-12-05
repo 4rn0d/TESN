@@ -59,6 +59,129 @@ class FakeAligned(FakeWithContent):
         return ctx
 
 
+class FakeStable(FakeAligned):
+    """Accepts create_playlist (ErsatzTV >= 26.x): records what each wrapper wraps."""
+
+    def create_playlist(self, build_id, model):
+        items = model.kwargs["items"]
+        self.declared.append(model.kwargs["key"])
+        self.wraps = {**getattr(self, "wraps", {}), model.kwargs["key"]: [i.kwargs["content"] for i in items]}
+
+
+class FakeShows(FakeWithContent):
+    """Items of known lengths per pool (ads 30 s, bumpers 15 s, the rest 22 min); EMPTY has
+    nothing. Records counts with their filler kind, and graphics on/off."""
+    LENGTHS = {"FILLER": 30, "BUMPERS": 15}
+
+    def seconds(self, key):
+        return self.LENGTHS.get(key, 22 * 60)
+
+    def peek_next(self, build_id, key):
+        if key == "EMPTY":
+            raise RuntimeError("no items")
+        return type("Peek", (), {"milliseconds": self.seconds(key) * 1000})()
+
+    def add_count(self, build_id, model):
+        kw = model.kwargs
+        self.steps.append({"op": "count", "at": self.ctx.current_time, "content": kw["content"],
+                           "fillerKind": kw.get("filler_kind")})
+        self.ctx.current_time = self.ctx.current_time + timedelta(seconds=self.seconds(kw["content"]) * kw["count"])
+        return self._ctx()
+
+    def graphics_on(self, build_id, model):
+        self.steps.append({"op": "graphics_on", "at": self.ctx.current_time, "elements": model.kwargs["graphics"]})
+
+    def graphics_off(self, build_id, model):
+        self.steps.append({"op": "graphics_off", "at": self.ctx.current_time})
+
+
+def show_run(key, segments, ending="ads", breaks=None, bumper=None, require=False, graphics=None):
+    return {"key": key, "title": key.title(), "segments": [{"fallback": "FILLER", "n": 1, **s} for s in segments],
+            "breaks": breaks, "ending": ending, "bumper": bumper, "requireItems": require, "graphics": graphics}
+
+
+def check_shows(mod, number, ch, start, tz):
+    """7) custom shows (op "show"): one guide group, breaks of whole ads within their bounds,
+    the ending landing on the slot's end (or past it for an overrun), poolHasItems fallbacks."""
+    failures = 0
+    content = {**ch["content"], "alignMinutes": 0,
+               "pools": ch["content"]["pools"] + [{"key": k, "kind": "search", "query": k, "order": "shuffle"}
+                                                  for k in ("BUMPERS", "EMPTY")]}
+    content_pool = next(p["key"] for p in ch["content"]["pools"] if p["key"] not in ("FILLER",) and not p["key"].startswith("LIVE"))
+    t0 = start.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    iso = lambda t: t.isoformat()
+    cases = {
+        "breaks+bumper": (show_run("DAILY", [{"pool": content_pool, "mode": "fill"}], ending="bumper", bumper="BUMPERS",
+                                   breaks={"between": "items", "minSeconds": 60, "maxSeconds": 90},
+                                   graphics={"elements": ["text/bug.yml"], "variables": {}}), 3),
+        "fallback show": ([show_run("NEEDS_ITEMS", [{"pool": "EMPTY", "mode": "fill"}], require=True),
+                           show_run("BEST_OF", [{"pool": content_pool, "mode": "fill"}])], 2),
+        "overrun": (show_run("REWIND", [{"pool": "BUMPERS", "mode": "count"}, {"pool": content_pool, "mode": "count", "n": 3},
+                                        {"pool": "BUMPERS", "mode": "count"}], ending="overrun"), 1),
+    }
+    for name, (runs, hours) in cases.items():
+        runs = runs if isinstance(runs, list) else [runs]
+        until = t0 + timedelta(hours=hours)
+        plan = {"version": "test", "steps": [{"op": "show", "until": iso(until), "candidates": runs, "fallback": content_pool}]}
+
+        def serve(p):
+            return content if p.endswith("/content") else plan
+        with tempfile.TemporaryDirectory() as state:
+            m = load_renderer(state)
+            api, ctx = build(m, number, t0, tz, serve, FakeShows)
+        steps = api.steps
+        opened = [i for i, s in enumerate(steps) if s["op"] == "epg_start"]
+        closed = [i for i, s in enumerate(steps) if s["op"] == "epg_stop"]
+        problems = []
+        if len(opened) < 1 or len(closed) < 1 or not opened[0] < closed[0]:
+            problems.append("no guide group around the show")
+        else:
+            inside = steps[opened[0] + 1:closed[0]]
+            title = steps[opened[0]]["title"]
+            want = [r for r in runs if not (r["requireItems"] and any(s["pool"] == "EMPTY" for s in r["segments"]))][0]
+            if title != want["title"]:
+                problems.append(f"airs {title!r}, expected {want['title']!r}")
+            end = ctx_end = None
+            # where the show ends: the first step after the group
+            after = steps[closed[0] + 1] if closed[0] + 1 < len(steps) else None
+            ctx_end = after["at"] if after else None
+            ctx_end = ctx_end if isinstance(ctx_end, datetime) else (datetime.fromisoformat(ctx_end.replace("Z", "+00:00")) if ctx_end else None)
+            if name != "overrun" and ctx_end != until:
+                problems.append(f"ends at {ctx_end}, not {until}")
+            if name == "overrun":
+                counted = [s["content"] for s in inside if s["op"] == "count"]
+                if counted[:5] != ["BUMPERS", content_pool, content_pool, content_pool, "BUMPERS"] or ctx_end is None or ctx_end <= until:
+                    problems.append(f"overrun rundown {counted}, ends {ctx_end} (slot ends {until})")
+            if name == "breaks+bumper":
+                # breaks: runs of ad counts between programme items, each within 60-90 s
+                runs_s, cur, items = [], 0, 0
+                for s in inside:
+                    if s["op"] == "count" and s["content"] == "FILLER":
+                        cur += 30
+                        if s.get("fillerKind") != "PostRoll":
+                            problems.append("an ad in a break isn't flagged as filler")
+                            break
+                    elif s["op"] == "count":
+                        if cur:
+                            runs_s.append(cur)
+                        cur = 0
+                        items += 1 if s["content"] == content_pool else 0
+                bad = [b for b in runs_s if not 60 <= b <= 90]
+                if items < 2 or len(runs_s) != items - 1 or bad:
+                    problems.append(f"{items} items, breaks {runs_s} (each 60-90 s, between items)")
+                last_count = [s for s in inside if s["op"] == "count"][-1]
+                if last_count["content"] != "BUMPERS":
+                    problems.append("doesn't end on its bumper")
+                if [s["op"] for s in inside if s["op"].startswith("graphics")] != ["graphics_on", "graphics_off"]:
+                    problems.append("graphics not on then off")
+        if problems:
+            failures += 1
+            print(f"FAIL {number}: show {name}: " + "; ".join(problems))
+        else:
+            print(f"PASS {number}: show {name}")
+    return failures
+
+
 def load_renderer(state_dir):
     spec = importlib.util.spec_from_file_location("tesn_render", ROOT / "renderer" / "tesn_render.py")
     mod = importlib.util.module_from_spec(spec)
@@ -177,6 +300,26 @@ def main(path):
             else:
                 print(f"PASS {number}: ads only, every 15 min: {len(api5.steps)} breaks, no ad counted as a programme")
 
+            # 6) stable shuffle: every shuffled pool but FILLER behind a playlist declared after all
+            #    pools (their shuffle seeds don't move), and the build only ever uses the wrapper
+            api6, ctx6 = build(mod, number, start, tz, serve, FakeStable)
+            pools = ch["content"]["pools"]
+            shuffled = {p["key"] for p in pools if p["order"] == "shuffle" and p["key"] != "FILLER"}
+            wraps = getattr(api6, "wraps", {})
+            base = [k for k in api6.declared if k not in wraps]
+            used = {s["content"] for s in api6.steps if s["op"] in ("pad", "count")}
+            bad = sorted((used & shuffled) | {k for k in used if k.endswith("__PL") and k[:-4] not in shuffled})
+            first_wrapper = next((i for i, k in enumerate(api6.declared) if k in wraps), len(api6.declared))
+            if (not ctx6.is_done or set(wraps) != {f"{k}__PL" for k in shuffled}
+                    or any(v != [k[:-4]] for k, v in wraps.items()) or bad
+                    or base != [p["key"] for p in pools] or first_wrapper != len(base)):
+                failures += 1
+                print(f"FAIL {number}: stable shuffle (done={ctx6.is_done}, wrappers={sorted(wraps)}, "
+                      f"plain shuffled pools used={bad}, declared={api6.declared})")
+            else:
+                print(f"PASS {number}: stable shuffle: {len(wraps)} pools behind playlists, declared after "
+                      f"the {len(base)} pools")
+
         # 3) app down, nothing saved: content from nowhere, FILLER-only grid still reaches the finish
         with tempfile.TemporaryDirectory() as empty:
             mod = load_renderer(empty)
@@ -186,6 +329,9 @@ def main(path):
                 print(f"FAIL {number}: nothing saved, the build stopped at {ctx3.current_time}")
             else:
                 print(f"PASS {number}: app down, nothing saved: filled with {sorted(set(api3.declared))}")
+
+        with tempfile.TemporaryDirectory() as state:
+            failures += check_shows(load_renderer(state), number, ch, start, tz)
 
     print("\nP3 renderer check:", "PASS" if not failures else f"FAIL ({failures})")
     return 1 if failures else 0

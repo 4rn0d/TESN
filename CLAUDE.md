@@ -38,6 +38,7 @@ Data flow:
    - `blocks.ts`: one live block per feed per local day; `bestOf()` sets each match's length.
    - `allocate.ts`: picks what the Main Event channel airs.
    - `build.ts`: each channel's build loop. It turns live blocks, the recap, anchored shows and the day grid into **steps** (`pad`, `count`, `epg_start`/`epg_stop`) on a simulated clock (`SimModel`).
+   - `shows.ts`: custom shows (README → Shows). Simple shows (the built-in recap and post-game) compile to plain steps; richer ones to a `show` step that `run_show` in the renderer executes. Keep the two in step, and `tools/test_render.py`'s show checks with them.
    - `plan.ts` (`planNetwork`) ties it together.
    - Times are local **wall time** numbers (`time.ts`), as the Python scripts use aware datetimes, so DST days match.
 4. **Runtime** (`src/runtime/`):

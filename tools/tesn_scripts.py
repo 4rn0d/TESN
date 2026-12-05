@@ -30,7 +30,8 @@ def _stub_etv_client():
             self.args, self.kwargs = a, kw
 
     for name in ("ContentCollection", "ContentSearch", "ControlStartEpgGroup", "PlayoutContext",
-                 "PlayoutCount", "PlayoutPadUntilExact", "ControlGraphicsOn", "ControlGraphicsOff"):
+                 "PlayoutCount", "PlayoutPadUntilExact", "ControlGraphicsOn", "ControlGraphicsOff",
+                 "ContentCreatePlaylist", "PlaylistItem"):
         setattr(models, name, type(name, (_Model,), {}))
     pkg.models = models
     sys.modules["etv_client"] = pkg

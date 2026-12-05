@@ -3,8 +3,9 @@ import type { Segment, SegmentKind } from "@/planner/types";
 
 export const KIND_STYLE: Record<SegmentKind, { cls: string; label: string }> = {
   live: { cls: "bg-red-500 text-white dark:bg-red-600", label: "Live" },
+  postgame: { cls: "bg-red-200 text-red-950 dark:bg-red-900 dark:text-red-100", label: "Post-game (ended early)" },
   recap: { cls: "bg-amber-300 text-amber-950 dark:bg-amber-700 dark:text-amber-50", label: "Recap" },
-  show: { cls: "bg-violet-300 text-violet-950 dark:bg-violet-700 dark:text-violet-50", label: "Anchored show" },
+  show: { cls: "bg-violet-300 text-violet-950 dark:bg-violet-700 dark:text-violet-50", label: "Show" },
   daypart: { cls: "bg-sky-200 text-sky-950 dark:bg-sky-900 dark:text-sky-100", label: "Day grid" },
   filler: { cls: "bg-zinc-300 dark:bg-zinc-700", label: "Filler" },
   gap: {

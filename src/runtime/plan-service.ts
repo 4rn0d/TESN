@@ -8,7 +8,9 @@ import { classify } from "@/events/classify";
 import { cachedEvents, refreshIfStale } from "@/events/discover";
 import { cachedMatches, refreshMatchesIfStale } from "@/planner/matches";
 import { planNetwork } from "@/planner/plan";
-import type { ChannelPlan } from "@/planner/build";
+import { POSTGAME, type ChannelPlan } from "@/planner/build";
+import { dayPoolKey, teamsOf, teamsQuery, templatedPools, type DayInfo, type ShowRun } from "@/planner/shows";
+import { TEAMS_PLACEHOLDER } from "@/config/schema";
 import { isoLocal, isoUtc, toInstant } from "@/planner/time";
 import { loadLiveEnds } from "./live-ends";
 
@@ -40,9 +42,30 @@ export function fillerPool(doc: ConfigDoc) {
   return query ? { key: FILLER, kind: "search" as const, query, order: "shuffle" as const } : null;
 }
 
-export function contentFor(doc: ConfigDoc, number: string) {
+/**
+ * `days`: the plan's matches per day. A pool whose query has {teams} is
+ * declared once per day that has teams, as POOL@YYYY-MM-DD (shows use it on
+ * that day), after every other pool so the others keep their shuffle seeds.
+ */
+export function contentFor(doc: ConfigDoc, number: string, days: DayInfo = new Map()) {
   const ch = doc.channels.find((c) => c.number === number);
   if (!ch) return null;
+  const templated = templatedPools(ch);
+  const perDay = ch.pools
+    .filter((p) => templated.has(p.key))
+    .flatMap((p) =>
+      [...days.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([day, info]) => ({ day, teams: teamsOf(info.matches) }))
+        .filter((d) => d.teams.length)
+        .map((d) => ({ key: dayPoolKey(p.key, d.day), kind: p.kind, query: p.query.split(TEAMS_PLACEHOLDER).join(teamsQuery(d.teams)), order: p.order })),
+    );
+  // a daypart airing a show: offline (app down), the grid plays the show's first pool
+  const showPool = (key: string) => {
+    const s = doc.shows.find((x) => x.key === key);
+    const p = s?.rundown.find((seg) => !templated.has(seg.pool))?.pool;
+    return s ? (p ?? null) : key;
+  };
   const feeds = new Map(allFeeds(doc).map((f) => [f.liveKey, f]));
   const relays = ch.liveKeys.flatMap((k) => {
     const f = feeds.get(k);
@@ -51,6 +74,13 @@ export function contentFor(doc: ConfigDoc, number: string) {
   const own = new Set(relays.map((r) => r.key));
   const filler = fillerPool(doc);
   if (filler) own.add(FILLER);
+  // POSTGAME (rest of a slot after an early end): the channel's own, else its RECAP query.
+  // Declared last: ErsatzTV seeds each pool's shuffle with its declaration index, so
+  // adding it never changes what the other pools air.
+  const pick = (k: string) => ch.pools.find((p) => p.key === k);
+  const pg = pick(POSTGAME) ?? (pick("RECAP") ? { ...pick("RECAP")!, key: POSTGAME } : null);
+  own.add(POSTGAME);
+  for (const k of templated) own.add(k);
   return {
     channel: ch.number,
     name: ch.name,
@@ -61,8 +91,18 @@ export function contentFor(doc: ConfigDoc, number: string) {
       ...relays,
       ...ch.pools.filter((p) => !own.has(p.key)).map(({ key, kind, query, order }) => ({ key, kind, query, order })),
       ...(filler ? [filler] : []),
+      ...(pg ? [{ key: POSTGAME, kind: pg.kind, query: pg.query, order: pg.order }] : []),
+      ...perDay,
     ],
-    dayparts: ch.dayparts.map(({ start, end, pool, fallback }) => ({ start, end, pool, fallback })),
+    /**
+     * The renderer wraps each shuffled pool in a one-entry ErsatzTV playlist:
+     * ErsatzTV's history saves a playlist's shuffle seed, not a search's, so after
+     * a reset a wrapped pool picks up exactly where it was, even after it has
+     * gone through all its items once. With the slot kept on an early end, a
+     * reset then rebuilds the same programmes after the slot.
+     */
+    stableShuffle: true,
+    dayparts: ch.dayparts.map(({ start, end, pool, fallback }) => ({ start, end, pool: showPool(pool) ?? fallback, fallback })),
   };
 }
 
@@ -79,7 +119,8 @@ export type RendererStep =
     }
   | { op: "count"; content: string; count: number }
   | { op: "epg_start"; title: string }
-  | { op: "epg_stop" };
+  | { op: "epg_stop" }
+  | { op: "show"; until: string; candidates: ShowRun[]; fallback: string };
 
 /**
  * The channel's steps as the renderer replays them: times as local ISO with
@@ -112,6 +153,25 @@ export function rendererSteps(cp: ChannelPlan, tz: string, declared: Set<string>
       case "epg_stop":
         steps.push({ op: "epg_stop" });
         break;
+      case "show": {
+        // only candidates whose pools are all declared; a missing bumper: ads instead
+        const fallback = declared.has(s.fallback) ? s.fallback : FILLER;
+        const candidates = s.candidates
+          .filter((c) => c.segments.every((seg) => known(seg.pool, `show ${c.key}`)))
+          .map((c) => ({
+            ...c,
+            segments: c.segments.map((seg) => ({ ...seg, fallback: declared.has(seg.fallback) ? seg.fallback : FILLER })),
+            ...(c.bumper && !declared.has(c.bumper) ? { bumper: null, ending: "ads" as const } : {}),
+          }));
+        const until = isoLocal(s.until, tz);
+        if (candidates.length) steps.push({ op: "show", until, candidates, fallback });
+        else {
+          // nothing of it can air: the placement's pool, as a plain stretch
+          steps.push({ op: "pad", content: fallback, until, fallback, trim: false, stopBeforeEnd: true, title: null, fill: null });
+          steps.push({ op: "pad", content: FILLER, until, fallback: FILLER, trim: true, stopBeforeEnd: true, title: null, fill: null });
+        }
+        break;
+      }
     }
   }
   return { steps, warnings: [...new Set(warnings)] };
@@ -131,7 +191,7 @@ export function liveSignature(cp: ChannelPlan, tz: string, fromWall: number, toW
 /** The plan served to one renderer build; records that the channel is renderer-driven. */
 export function servePlan(number: string, fromMs: number, toMs: number, db: Db = getDb()) {
   const { doc, plan } = planWindow(fromMs, toMs, db);
-  const content = contentFor(doc, number);
+  const content = contentFor(doc, number, plan.days);
   const cp = plan.channels.find((c) => c.channel.number === number);
   if (!content || !cp) return null;
   const { steps, warnings } = rendererSteps(cp, plan.tz, new Set(content.pools.map((p) => p.key)));

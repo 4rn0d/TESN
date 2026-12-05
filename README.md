@@ -120,6 +120,35 @@ paths (the app replaces those mechanisms in P2–P3).
 Times are handled as local wall time, as Python does with aware datetimes, so
 DST days plan the same as the scripts.
 
+### Shows
+
+A **show** (the **Shows** page; `shows` in the config) is one guide entry with its own
+rundown and ad breaks. It airs where a daypart's pool or an anchored show names its key
+(anchored: for its length), or around live blocks (`liveShows`): **pre-game** (ending at a
+block's start; not for a "(continued)" or back-to-back block), **recap** (after live coverage,
+Timing → recap minutes) and **post-game** (the rest of a slot whose broadcast ended early).
+
+- **Rundown:** segments from the airing channel's pools, each `count n` items,
+  `minutes n` of whole items, or `fill` until the end; an optional fallback pool each.
+- **Breaks:** whole ads from Settings → Filler (the FILLER pool), each between min and max
+  seconds, between items or between segments. The last break before the ending gets the
+  spare time (up to its max), so the final gap stays small.
+- **Ending:** `ads` until the end, `cut` (the last item cut at the end), `bumper` (ads, then a
+  bumper landing on the end) or `overrun` (the whole rundown, then one more item past the end).
+- **Conditions:** `when` (always, matchesToday, matchesYesterday, liveToday, poolHasItems) and
+  `otherwise` (another show). The planner decides the match/live ones from vlrggapi data;
+  poolHasItems is checked by the renderer in ErsatzTV, so such a show goes out with its
+  fallbacks as candidates. Nothing can air: the placement's own pool.
+- **Templates:** titles and descriptions take `{date}`, `{teams}`, `{matches}` (today's),
+  `{matchesYesterday}` and `{block}` (around live blocks); team names and times only. A pool
+  whose query has `{teams}` is declared once per day as `POOL@YYYY-MM-DD` with that day's
+  teams (`title:"A" OR title:"B"`), and can only be used inside shows.
+- **Guide:** the XMLTV rewrite adds a show's description and categories to its programme.
+- **Built-ins:** `VCT_RECAP` and `POST_GAME` are what the planner always aired after live
+  blocks. A show that is one `fill` segment, no breaks, ads or cut ending compiles to the same
+  plain steps as before, so the P2 gate still matches the scripts; anything richer is one
+  `show` step the renderer runs (`run_show` in `renderer/tesn_render.py`).
+
 ### Shadow check against the scripts (P2 gate)
 
 ```sh
@@ -156,8 +185,11 @@ ErsatzTV keeps playing; it just asks the app what to play. Everything is on the
   - `vlr` every 5 min: events and matches refreshed when stale (replaces the `warm` cron);
   - `live-watch` every 2 min: port of `tesn_live_watch.py`. Each block on air whose
     broadcast has a Twitch channel is checked with streamlink (in the image); offline on
-    N checks in a row, never in its first minutes → the real end is saved (`live_end`),
-    the planner cuts the block there, and the renderer-driven channels carrying it are reset;
+    N checks in a row, never in its first minutes → the real end is saved (`live_end`)
+    and the renderer-driven channels carrying it are reset. **The block keeps its slot**,
+    like a TV network filling an event's window: the rest of it is post-game (the
+    `POSTGAME` pool, by default the channel's RECAP query) under the block's guide entry,
+    then the day goes on exactly as published (see *Same schedule after a reset*);
   - `replan` every 5 min: when the live stretches a renderer-driven channel was built
     with change (a match added or moved, a feed swapped), the channel is reset, at most
     once per 10 min.
@@ -171,6 +203,18 @@ ErsatzTV keeps playing; it just asks the app what to play. Everything is on the
   (status only, never an end); once online, the ads response ends and ErsatzTV, still on the
   live item, reopens the URL onto the live stream. Dispatcharr not answering: ads, live tried
   again after 2 min. No Twitch channel, or an unclear check: the relay as before.
+- **Same schedule after a reset.** ErsatzTV rebuilds a reset playout from now but keeps
+  its playout history, and puts each pool back where it was. Two things make the
+  rebuild air the same programmes as before after the reset point:
+  - the planner never re-times the day after an early end (post-game fills the slot,
+    from `POSTGAME`, which has its own place in the history);
+  - the renderer wraps each shuffled pool (FILLER aside) in a one-entry ErsatzTV
+    playlist (`<KEY>__PL`, `stableShuffle` in the content), declared after every pool so
+    no pool's shuffle seed moves. ErsatzTV's history saves a playlist's shuffle seed but
+    only the position of a plain search, so without the wrapper a pool that has played
+    through all its items once comes back in a different order after a reset.
+  What still changes: pools whose items change (new downloads, `released_inthelast`
+  searches) draw from a new list. Turning it on changes every pool's order once.
 - **ErsatzTV API key** (for resets): `TESN_ERSATZTV_API_KEY` in the compose file, or
   entered under **Settings**. Never in the config export.
 - **Guide**: `GET /xmltv.xml?token=…` is ErsatzTV's XMLTV with each `LIVE · …`

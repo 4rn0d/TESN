@@ -1,4 +1,4 @@
-import type { Classification, LiveWatch, RegionConfig, Settings, Timing } from "./schema";
+import type { Classification, LiveShowsConfig, LiveWatch, RegionConfig, Settings, ShowConfig, Timing } from "./schema";
 
 // Fresh install. Nothing host-specific: a copy of the app runs anywhere.
 export const DEFAULT_SETTINGS: Settings = {
@@ -58,3 +58,22 @@ export const DEFAULT_REGIONS: RegionConfig[] = [
   { key: "pacific", name: "Pacific", rank: 3, pattern: String.raw`\bPacific\b`, broadcasts: [], subregions: [] },
   { key: "china", name: "China", rank: 4, pattern: String.raw`\bChina\b`, broadcasts: [], subregions: [] },
 ];
+
+// Built-in shows: what the planner aired after live blocks before shows existed.
+// Editable like any show (e.g. point the recap at another pool).
+const builtIn = (s: Pick<ShowConfig, "key" | "title" | "rundown" | "ending" | "minutes">): ShowConfig => ({
+  description: "",
+  categories: [],
+  breaks: { between: "none", minSeconds: 60, maxSeconds: 90 },
+  bumperPool: null,
+  when: "always",
+  otherwise: null,
+  graphics: null,
+  ...s,
+});
+export const DEFAULT_SHOWS: ShowConfig[] = [
+  builtIn({ key: "VCT_RECAP", title: "VCT Recap", minutes: 30, rundown: [{ pool: "RECAP", mode: "fill", n: 1, fallback: null }], ending: "ads" }),
+  // under the live block's own guide entry ("LIVE · …" is rewritten in the guide), so it stays as published
+  builtIn({ key: "POST_GAME", title: "LIVE · {block}", minutes: 60, rundown: [{ pool: "POSTGAME", mode: "fill", n: 1, fallback: null }], ending: "cut" }),
+];
+export const DEFAULT_LIVE_SHOWS: LiveShowsConfig = { pregame: null, pregameMinutes: 30, recap: "VCT_RECAP", postgame: "POST_GAME" };

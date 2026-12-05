@@ -16,8 +16,9 @@ type Db = ReturnType<typeof getDb>;
  * goes dead and ErsatzTV shows "ended early" until the next item. Every 2
  * minutes, each block on air with a Twitch channel is checked with streamlink;
  * offline on N checks in a row (never in its first minutes: pre-show) → its
- * real end is saved (the planner cuts the block there) and the renderer-driven
- * channels carrying it are reset, so the recap starts now.
+ * real end is saved and the renderer-driven channels carrying it are reset. The
+ * block keeps its slot: post-game (POSTGAME pool) until its planned end, then
+ * the schedule as published, so the guide clients already have stays right.
  *
  * With Settings → Filler → Ads stream set, the relay (src/runtime/relay.ts)
  * plays ads until the broadcast is online: blocks starting within

@@ -8,7 +8,8 @@ import { bestOf, channelId, feedFor } from "./blocks";
 import { buildChannel } from "./build";
 import { planNetwork } from "./plan";
 import { hhmm, HOUR, isoLocal, MIN, toInstant, toWall } from "./time";
-import type { Block, Match, MatchDetails } from "./types";
+import type { DayInfo, ShowsInput } from "./shows";
+import type { Block, Match, MatchDetails, Step } from "./types";
 
 // vlrggapi as recorded on 2026-12-02 23:55 Toronto, NA qualifier playoffs week (public data, no scores)
 const fx = JSON.parse(fs.readFileSync(new URL("./fixtures/na-qualifier-2026-12-02.json", import.meta.url), "utf8")) as {
@@ -110,7 +111,7 @@ describe("allocation", () => {
     rank: [tier, 1, 0],
     start,
     end,
-    endedEarly: false,
+    liveEnd: null,
     games: [],
     also: [],
   });
@@ -169,7 +170,122 @@ describe("channel build", () => {
     ]);
   });
 
+  it("keeps the slot when a broadcast ends early: post-game until its end, then the same schedule as planned", () => {
+    const block = planBlock("LIVE_AMERICAS", start + 4 * HOUR, start + 8 * HOUR); // 10:00-14:00
+    const finish = start + 30 * HOUR;
+    const planned = buildChannel({ channel: channel({}), blocks: [block], vctKeys: new Set(), recapMinutes: 30, now: start, finish });
+    // ended at 11:40, rebuilt (reset) at 11:46
+    const ended = { ...block, liveEnd: start + 5 * HOUR + 40 * MIN };
+    const rebuilt = buildChannel({ channel: channel({}), blocks: [ended], vctKeys: new Set(), recapMinutes: 30, now: start + 5 * HOUR + 46 * MIN, finish });
+
+    expect(rebuilt.segments.slice(0, 2).map((s) => `${hhmm(s.start)}-${hhmm(s.end)} ${s.kind}`)).toEqual(["11:46-14:00 postgame", "14:00-14:30 recap"]);
+    const post = rebuilt.steps.filter((s) => s.op !== "pad" || s.content !== "LIVE_AMERICAS").slice(0, 3);
+    expect(post).toMatchObject([
+      { op: "epg_start", title: "LIVE · Test" },
+      { op: "pad", content: "POSTGAME", until: block.end, trim: true },
+      { op: "epg_stop" },
+    ]);
+    // from the slot's end on (the post-game's closing epg_stop belongs to the slot)
+    const isPostgame = (s: Step | undefined) => s?.op === "pad" && s.content === "POSTGAME";
+    const after = (steps: Step[]) =>
+      steps
+        .filter((s, i) => s.at >= block.end && !(s.op === "epg_stop" && isPostgame(steps[i - 1])))
+        .map((s) => JSON.stringify({ ...s, at: undefined }));
+    expect(after(rebuilt.steps)).toEqual(after(planned.steps));
+    expect(after(planned.steps).length).toBeGreaterThan(10);
+  });
+
+  it("a slot whose broadcast ended before it started is all post-game", () => {
+    const block = { ...planBlock("LIVE_AMERICAS", start + 4 * HOUR, start + 8 * HOUR), liveEnd: start + 4 * HOUR };
+    const plan = buildChannel({ channel: channel({}), blocks: [block], vctKeys: new Set(), recapMinutes: 30, now: start + 4 * HOUR, finish: start + 9 * HOUR });
+    expect(plan.segments.slice(0, 2).map((s) => `${hhmm(s.start)}-${hhmm(s.end)} ${s.kind}`)).toEqual(["10:00-14:00 postgame", "14:00-14:30 recap"]);
+  });
+
   function planBlock(key: string, s: number, e: number): Block {
-    return { key, title: "Test", eventId: 1, feed: doc.regions[1].broadcasts[0], rank: [4, 1, 0], start: s, end: e, endedEarly: false, games: [], also: [] };
+    return { key, title: "Test", eventId: 1, feed: doc.regions[1].broadcasts[0], rank: [4, 1, 0], start: s, end: e, liveEnd: null, games: [], also: [] };
   }
+});
+
+describe("custom shows", () => {
+  const vctChannel = doc.channels.find((c) => c.role === "vct")!;
+  const start = Date.UTC(2026, 11, 7, 6); // Monday 06:00, wall
+  const show = (key: string) => doc.shows.find((s) => s.key === key)!;
+  const morning = (pool: string) => ({
+    ...vctChannel,
+    dayparts: vctChannel.dayparts.map((d) => (d.label === "MORNING" ? { ...d, pool } : d)),
+    anchoredShows: [],
+  });
+  const days = (entries: [string, { teams?: [string, string][]; live?: boolean }][]): DayInfo =>
+    new Map(
+      entries.map(([d, v]) => [
+        d,
+        { matches: (v.teams ?? []).map(([team1, team2], i) => ({ start: Date.parse(`${d}T17:00:00Z`) + i * HOUR, team1, team2, series: "Upper Final" })), live: !!v.live },
+      ]),
+    );
+  const build = (ch: ChannelConfig, d: DayInfo, over: Partial<ShowsInput> = {}, blocks: Block[] = [], hours = 24) =>
+    buildChannel({
+      channel: ch,
+      blocks,
+      vctKeys: new Set(),
+      recapMinutes: 30,
+      now: start,
+      finish: start + hours * HOUR,
+      shows: { shows: doc.shows, liveShows: doc.liveShows, graphics: doc.graphics, days: d, ...over },
+    });
+
+  it("airs a daypart's show as one show step, with its guide texts filled in", () => {
+    const plan = build(morning("YESTERDAYS_GAMES"), days([["2026-12-06", { teams: [["YFP", "ENVY"]] }]]));
+    const step = plan.steps[0];
+    expect(step).toMatchObject({ op: "show", at: start, until: start + 6 * HOUR, fallback: "SHOWS" });
+    if (step.op !== "show") throw new Error();
+    expect(step.candidates.map((c) => c.key)).toEqual(["YESTERDAYS_GAMES"]);
+    expect(step.candidates[0]).toMatchObject({
+      title: "Yesterday's Games",
+      segments: [{ pool: "HIGHLIGHTS_1D", mode: "fill", fallback: "SHOWS" }],
+      breaks: { between: "items", minSeconds: 60, maxSeconds: 90 },
+      ending: "bumper",
+      bumper: "BUMPERS",
+    });
+    expect(plan.segments[0]).toMatchObject({ kind: "show", label: "Yesterday's Games", guide: { desc: "Every VCT match from yesterday, in order: 17:00 YFP vs ENVY" } });
+  });
+
+  it("airs the `otherwise` show when the condition fails, and the daypart's pool when nothing can air", () => {
+    const none = build(morning("YESTERDAYS_GAMES"), days([]));
+    expect(none.steps[0]).toMatchObject({ op: "show", candidates: [{ key: "BEST_OF_VCT" }] });
+    const lone = build(morning("YESTERDAYS_GAMES"), days([]), { shows: doc.shows.map((s) => (s.key === "YESTERDAYS_GAMES" ? { ...s, otherwise: null } : s)) });
+    expect(lone.segments[0]).toMatchObject({ kind: "daypart", content: "SHOWS", end: start + 6 * HOUR });
+  });
+
+  it("sends every candidate a poolHasItems show may fall back to (the renderer checks the pools)", () => {
+    const plan = build(morning("CLASSIC_REWIND"), days([]));
+    const step = plan.steps[0];
+    if (step.op !== "show") throw new Error();
+    expect(step.candidates.map((c) => [c.key, c.requireItems])).toEqual([
+      ["CLASSIC_REWIND", true],
+      ["BEST_OF_VCT", false],
+    ]);
+    expect(plan.segments[0].estimated).toBe(true); // overrun: the end is an estimate
+  });
+
+  it("uses a {teams} pool's copy for the show's day, and skips the show on a day without teams", () => {
+    const d = days([["2026-12-07", { teams: [["Sentinels", "Cloud9"]] }]]);
+    const plan = build(morning("MATCHUP_PREVIEW"), d);
+    expect(plan.steps[0]).toMatchObject({ op: "show", candidates: [{ segments: [{ pool: "TEAM_HIGHLIGHTS@2026-12-07" }] }] });
+    expect(build(morning("MATCHUP_PREVIEW"), days([])).segments[0]).toMatchObject({ kind: "daypart", content: "SHOWS" });
+  });
+
+  it("airs a pre-game show ending at the live block's start, then the recap show after it", () => {
+    const block: Block = { key: "LIVE_AMERICAS", title: "Test", eventId: 1, feed: doc.regions[1].broadcasts[0], rank: [4, 1, 0], start: start + 10 * HOUR, end: start + 12 * HOUR, liveEnd: null, games: [], also: [] };
+    const d = days([["2026-12-07", { teams: [["Sentinels", "Cloud9"]], live: true }]]);
+    const plan = build({ ...vctChannel, anchoredShows: [] }, d, { liveShows: { ...doc.liveShows, pregame: "MATCHUP_PREVIEW", pregameMinutes: 30 } }, [block], 13);
+    const around = plan.segments.filter((s) => s.start >= start + 9 * HOUR).map((s) => `${hhmm(s.start)}-${hhmm(s.end)} ${s.kind} ${s.label}`);
+    expect(around).toEqual(["15:30-16:00 show Matchup Preview", "16:00-18:00 live Test", "18:00-18:30 recap VCT Recap", "18:30-19:00 daypart REPLAY"]);
+  });
+
+  it("anchors a show for its length, and keeps the built-in recap as the plain steps the scripts used", () => {
+    const ch = { ...vctChannel, anchoredShows: [{ pool: "WEEK_IN_VCT", time: "19:00", slidesAfterLive: true, days: ["mon" as const] }] };
+    const plan = build(ch, days([]));
+    expect(plan.segments.find((s) => s.label === "Week in VCT")).toMatchObject({ start: start + 13 * HOUR, end: start + 15 * HOUR });
+    expect(show("VCT_RECAP").rundown[0].pool).toBe("RECAP");
+  });
 });

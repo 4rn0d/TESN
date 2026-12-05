@@ -215,6 +215,26 @@ channels:
         kind: search
         query: library_id:18
         order: shuffle
+      - key: HIGHLIGHTS_1D
+        kind: search
+        query: library_name:"VCT Highlights" AND released_inthelast:"1 days"
+        order: chronological
+      - key: HIGHLIGHTS_7D
+        kind: search
+        query: library_name:"VCT Highlights" AND released_inthelast:"7 days"
+        order: chronological
+      - key: TEAM_HIGHLIGHTS
+        kind: search
+        query: library_name:"VCT Highlights" AND ({teams})
+        order: shuffle
+      - key: CLASSICS
+        kind: search
+        query: library_name:"VCT Classics" AND title:"FULL MATCH"
+        order: shuffle
+      - key: BUMPERS
+        kind: search
+        query: library_name:"Bumpers"
+        order: shuffle
     dayparts:
       - start: 6
         end: 12
@@ -264,3 +284,163 @@ graphics:
       maxResults: 5
       separator: "   ·   "
       maxRefresh: 3
+# Shows: one guide entry each, with a rundown and ad breaks. Place one by naming its key
+# in a daypart or an anchored show, or under liveShows. VCT_RECAP and POST_GAME are what
+# the planner airs after live blocks; the others are examples, not placed anywhere.
+shows:
+  - key: VCT_RECAP
+    title: "VCT Recap"
+    description: ""
+    categories: []
+    minutes: 30
+    rundown:
+      - pool: RECAP
+        mode: fill
+        n: 1
+        fallback: null
+    breaks:
+      between: none
+      minSeconds: 60
+      maxSeconds: 90
+    ending: ads
+    bumperPool: null
+    when: always
+    otherwise: null
+    graphics: null
+  - key: POST_GAME
+    title: "LIVE · {block}"
+    description: ""
+    categories: []
+    minutes: 60
+    rundown:
+      - pool: POSTGAME
+        mode: fill
+        n: 1
+        fallback: null
+    breaks:
+      between: none
+      minSeconds: 60
+      maxSeconds: 90
+    ending: cut
+    bumperPool: null
+    when: always
+    otherwise: null
+    graphics: null
+  - key: YESTERDAYS_GAMES
+    title: "Yesterday's Games"
+    description: "Every VCT match from yesterday, in order: {matchesYesterday}"
+    categories:
+      - Sports
+      - Esports
+    minutes: 180
+    rundown:
+      - pool: HIGHLIGHTS_1D
+        mode: fill
+        n: 1
+        fallback: null
+    breaks:
+      between: items
+      minSeconds: 60
+      maxSeconds: 90
+    ending: bumper
+    bumperPool: BUMPERS
+    when: matchesYesterday
+    otherwise: BEST_OF_VCT
+    graphics: null
+  - key: BEST_OF_VCT
+    title: "Best of VCT"
+    description: "The best of VCT, old and new."
+    categories:
+      - Sports
+      - Esports
+    minutes: 120
+    rundown:
+      - pool: OVERNIGHT
+        mode: fill
+        n: 1
+        fallback: null
+    breaks:
+      between: items
+      minSeconds: 60
+      maxSeconds: 90
+    ending: ads
+    bumperPool: null
+    when: always
+    otherwise: null
+    graphics: null
+  - key: MATCHUP_PREVIEW
+    title: "Matchup Preview"
+    description: "Today: {matches}"
+    categories:
+      - Sports
+      - Esports
+    minutes: 30
+    rundown:
+      - pool: TEAM_HIGHLIGHTS
+        mode: fill
+        n: 1
+        fallback: null
+    breaks:
+      between: items
+      minSeconds: 30
+      maxSeconds: 60
+    ending: ads
+    bumperPool: null
+    when: matchesToday
+    otherwise: null
+    graphics: null
+  - key: CLASSIC_REWIND
+    title: "Classic Rewind"
+    description: "A full classic VCT match."
+    categories:
+      - Sports
+      - Esports
+    minutes: 120
+    rundown:
+      - pool: BUMPERS
+        mode: count
+        n: 1
+        fallback: null
+      - pool: CLASSICS
+        mode: count
+        n: 1
+        fallback: null
+      - pool: BUMPERS
+        mode: count
+        n: 1
+        fallback: null
+    breaks:
+      between: none
+      minSeconds: 60
+      maxSeconds: 90
+    ending: overrun
+    bumperPool: null
+    when: poolHasItems
+    otherwise: BEST_OF_VCT
+    graphics: null
+  - key: WEEK_IN_VCT
+    title: "Week in VCT"
+    description: "The last seven days of VCT."
+    categories:
+      - Sports
+      - Esports
+    minutes: 120
+    rundown:
+      - pool: HIGHLIGHTS_7D
+        mode: fill
+        n: 1
+        fallback: null
+    breaks:
+      between: items
+      minSeconds: 60
+      maxSeconds: 120
+    ending: ads
+    bumperPool: null
+    when: always
+    otherwise: null
+    graphics: null
+liveShows:
+  pregame: null
+  pregameMinutes: 30
+  recap: VCT_RECAP
+  postgame: POST_GAME

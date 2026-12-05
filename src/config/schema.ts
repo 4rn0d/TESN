@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEFAULT_CLASSIFICATION, DEFAULT_REGIONS } from "./defaults";
+import { DEFAULT_CLASSIFICATION, DEFAULT_LIVE_SHOWS, DEFAULT_REGIONS, DEFAULT_SHOWS } from "./defaults";
 
 // The config document: what YAML export/import carries, and what every editor
 // validates against. Field names are the app's; tools/check_config.py maps
@@ -195,6 +195,85 @@ export const anchoredShowSchema = z.object({
     .transform((d) => WEEKDAYS.filter((w) => d.includes(w))),
 });
 
+// ---- custom shows ---------------------------------------------------------------
+
+export const SHOW_MODES = ["count", "minutes", "fill"] as const;
+export const SHOW_ENDINGS = ["ads", "cut", "bumper", "overrun"] as const;
+export const SHOW_BREAKS_BETWEEN = ["none", "items", "segments"] as const;
+export const SHOW_CONDITIONS = ["always", "matchesToday", "matchesYesterday", "liveToday", "poolHasItems"] as const;
+/** In a pool's query: replaced, per day, by that day's teams (title:"A" OR title:"B"). Such pools are for shows only. */
+export const TEAMS_PLACEHOLDER = "{teams}";
+/** Declared on every channel by TESN Control (its own POSTGAME pool, else its RECAP query). */
+export const IMPLICIT_POOLS = ["FILLER", "POSTGAME"] as const;
+
+/** One part of a show's rundown: items from one of the airing channel's pools. */
+export const showSegmentSchema = z.object({
+  pool: key,
+  /** count: n items · minutes: n minutes of whole items · fill: until the show's end. */
+  mode: z.enum(SHOW_MODES),
+  n: z.number().int().min(1).max(24 * 60).default(1),
+  /** When the pool has nothing next; null = the placement's (the daypart's fallback, the recap's). */
+  fallback: key.nullable().default(null),
+});
+
+/**
+ * A show: one guide entry with its own rundown and ad breaks. Placed by a
+ * daypart or an anchored show naming its key, or around live blocks (liveShows).
+ */
+export const showSchema = z.object({
+  key,
+  /** Guide title. Templates: {date} {teams} {block} (around live blocks). */
+  title: z.string().trim().min(1),
+  /** Guide text. Templates: {date} {teams} {matches} {matchesYesterday} {block}. */
+  description: z.string().trim().default(""),
+  categories: z.array(z.string().trim().min(1)).default([]),
+  /** Length when anchored at a time (on the grid and around live blocks, the slot decides). */
+  minutes: z.number().int().min(1).max(24 * 60).default(60),
+  rundown: z.array(showSegmentSchema).min(1, "A show needs at least one segment"),
+  /** Whole ads (Settings → Filler), each break between min and max seconds. */
+  breaks: z
+    .object({
+      between: z.enum(SHOW_BREAKS_BETWEEN).default("none"),
+      minSeconds: z.number().int().min(0).max(1800).default(60),
+      maxSeconds: z.number().int().min(0).max(1800).default(90),
+    })
+    .default({ between: "none", minSeconds: 60, maxSeconds: 90 }),
+  /** The last gap: ads cut at the end · the last item cut · a bumper ("Up next") · one more item past the end. */
+  ending: z.enum(SHOW_ENDINGS).default("ads"),
+  bumperPool: key.nullable().default(null),
+  /** When it can air; else `otherwise` (another show) airs, or the placement's plain pool. */
+  when: z.enum(SHOW_CONDITIONS).default("always"),
+  otherwise: key.nullable().default(null),
+  /** Graphics preset (Graphics page) on for the whole show. */
+  graphics: optionalText.default(null),
+});
+
+/** Shows around live blocks. */
+export const liveShowsSchema = z.object({
+  /** Before each live block (not a "(continued)" one), ending at its start. null = none. */
+  pregame: key.nullable().default(null),
+  pregameMinutes: z.number().int().min(5).max(180).default(30),
+  /** After live coverage stops (Timing → recap minutes). null = no recap. */
+  recap: key.nullable().default("VCT_RECAP"),
+  /** The rest of a slot whose broadcast ended early, under the block's guide entry. */
+  postgame: key.default("POST_GAME"),
+});
+
+/** The pools a show (and the shows it falls back to) draws from. */
+export function showPools(show: ShowConfig, shows: ShowConfig[]): string[] {
+  const out = new Set<string>();
+  const seen = new Set<string>();
+  for (let s: ShowConfig | undefined = show; s && !seen.has(s.key); s = shows.find((x) => x.key === s!.otherwise)) {
+    seen.add(s.key);
+    for (const seg of s.rundown) {
+      out.add(seg.pool);
+      if (seg.fallback) out.add(seg.fallback);
+    }
+    if (s.ending === "bumper" && s.bumperPool) out.add(s.bumperPool);
+  }
+  return [...out];
+}
+
 export const channelSchema = z.object({
   number: z.string().trim().regex(/^\d+$/, "Channel number must be digits"),
   name: z.string().trim().min(1),
@@ -224,6 +303,8 @@ function fillDefaults(input: unknown): unknown {
   doc.classification ??= DEFAULT_CLASSIFICATION;
   doc.eventOverrides ??= [];
   doc.graphics ??= [];
+  doc.shows ??= DEFAULT_SHOWS;
+  doc.liveShows ??= DEFAULT_LIVE_SHOWS;
   if (!Array.isArray(doc.regions)) doc.regions = DEFAULT_REGIONS;
   else
     doc.regions = doc.regions.map((r: unknown) => {
@@ -245,6 +326,8 @@ export const configSchema = z.preprocess(fillDefaults, z
     eventOverrides: z.array(eventOverrideSchema),
     channels: z.array(channelSchema),
     graphics: z.array(graphicsSchema),
+    shows: z.array(showSchema),
+    liveShows: liveShowsSchema,
   })
   .superRefine((doc, ctx) => {
     const issue = (path: (string | number)[], message: string) =>
@@ -271,6 +354,33 @@ export const configSchema = z.preprocess(fillDefaults, z
     for (const n of dup(doc.channels, (c) => c.number)) issue(["channels"], `channel ${n} is listed twice`);
     for (const n of dup(doc.graphics, (g) => g.name)) issue(["graphics"], `graphics preset "${n}" is listed twice`);
 
+    // shows
+    const showsByKey = new Map(doc.shows.map((s) => [s.key, s]));
+    for (const k of dup(doc.shows, (s) => s.key)) issue(["shows"], `show ${k} is defined twice`);
+    const allPoolKeys = new Set([...doc.channels.flatMap((c) => c.pools.map((p) => p.key)), ...IMPLICIT_POOLS]);
+    const presets = new Set(doc.graphics.map((g) => g.name));
+    doc.shows.forEach((s, si) => {
+      const at = ["shows", si];
+      if (allPoolKeys.has(s.key)) issue(at, `show ${s.key} has the name of a pool; rename the show`);
+      if (s.breaks.minSeconds > s.breaks.maxSeconds) issue(at, `show ${s.key}: breaks' minimum is above their maximum`);
+      if (s.ending === "bumper" && !s.bumperPool) issue(at, `show ${s.key}: a bumper ending needs a bumper pool`);
+      if (s.graphics && !presets.has(s.graphics)) issue(at, `show ${s.key}: no graphics preset "${s.graphics}"`);
+      if (s.otherwise) {
+        if (!showsByKey.has(s.otherwise)) issue(at, `show ${s.key}: "otherwise" names unknown show ${s.otherwise}`);
+        // otherwise chains must end
+        const seen = new Set([s.key]);
+        for (let o = showsByKey.get(s.otherwise); o; o = o.otherwise ? showsByKey.get(o.otherwise) : undefined) {
+          if (seen.has(o.key)) {
+            issue(at, `show ${s.key}: its "otherwise" shows loop back (${[...seen, o.key].join(" → ")})`);
+            break;
+          }
+          seen.add(o.key);
+        }
+      }
+    });
+    for (const [field, k] of [["pregame", doc.liveShows.pregame], ["recap", doc.liveShows.recap], ["postgame", doc.liveShows.postgame]] as const)
+      if (k && !showsByKey.has(k)) issue(["liveShows", field], `live shows: ${field} names unknown show ${k}`);
+
     const feedsByKey = new Map(allFeeds(doc).map((f) => [f.liveKey, f]));
     doc.channels.forEach((c, ci) => {
       for (const k of c.liveKeys) {
@@ -286,11 +396,27 @@ export const configSchema = z.preprocess(fillDefaults, z
       for (const k of dup(c.pools, (p) => p.key))
         issue(["channels", ci, "pools"], `channel ${c.number}: pool ${k} is defined twice`);
       const pools = new Set(c.pools.map((p) => p.key));
+      const templated = new Set(c.pools.filter((p) => p.query.includes(TEAMS_PLACEHOLDER)).map((p) => p.key));
+      const available = new Set([...pools, ...IMPLICIT_POOLS]);
+      /** A show placed on this channel: every pool it (or a fallback show) draws from is the channel's. */
+      const checkShow = (key: string, path: (string | number)[], where: string) => {
+        const s = showsByKey.get(key);
+        if (!s) return;
+        for (const p of showPools(s, doc.shows))
+          if (!available.has(p)) issue(path, `channel ${c.number}: ${where} airs show ${key}, which uses pool ${p}: add it to the channel`);
+      };
       c.dayparts.forEach((d, di) => {
+        if (!pools.has(d.pool) && !showsByKey.has(d.pool))
+          issue(["channels", ci, "dayparts", di], `channel ${c.number}: daypart "${d.label}" uses unknown pool or show ${d.pool}`);
+        if (!pools.has(d.fallback))
+          issue(["channels", ci, "dayparts", di], `channel ${c.number}: daypart "${d.label}" uses unknown pool ${d.fallback}`);
         for (const p of [d.pool, d.fallback])
-          if (!pools.has(p))
-            issue(["channels", ci, "dayparts", di], `channel ${c.number}: daypart "${d.label}" uses unknown pool ${p}`);
+          if (templated.has(p))
+            issue(["channels", ci, "dayparts", di], `channel ${c.number}: daypart "${d.label}": pool ${p} has ${TEAMS_PLACEHOLDER} in its query, so it can only be used in a show`);
+        checkShow(d.pool, ["channels", ci, "dayparts", di], `daypart "${d.label}"`);
       });
+      if (c.liveKeys.length && doc.liveShows.pregame)
+        checkShow(doc.liveShows.pregame, ["liveShows"], "the pre-game slot");
       const sorted = [...c.dayparts].sort((a, b) => a.start - b.start);
       sorted.slice(1).forEach((d, i) => {
         const prev = sorted[i];
@@ -301,8 +427,11 @@ export const configSchema = z.preprocess(fillDefaults, z
           );
       });
       c.anchoredShows.forEach((a, ai) => {
-        if (!pools.has(a.pool))
-          issue(["channels", ci, "anchoredShows", ai], `channel ${c.number}: anchored show uses unknown pool ${a.pool}`);
+        if (!pools.has(a.pool) && !showsByKey.has(a.pool))
+          issue(["channels", ci, "anchoredShows", ai], `channel ${c.number}: anchored show uses unknown pool or show ${a.pool}`);
+        if (templated.has(a.pool))
+          issue(["channels", ci, "anchoredShows", ai], `channel ${c.number}: pool ${a.pool} has ${TEAMS_PLACEHOLDER} in its query, so it can only be used in a show`);
+        checkShow(a.pool, ["channels", ci, "anchoredShows", ai], `the ${a.time} anchored show`);
       });
     });
     if (doc.channels.filter((c) => c.role === "vct").length > 1)
@@ -332,6 +461,9 @@ export type PoolConfig = z.infer<typeof poolSchema>;
 export type DaypartConfig = z.infer<typeof daypartSchema>;
 export type AnchoredShowConfig = z.infer<typeof anchoredShowSchema>;
 export type GraphicsConfig = z.infer<typeof graphicsSchema>;
+export type ShowConfig = z.infer<typeof showSchema>;
+export type ShowSegmentConfig = z.infer<typeof showSegmentSchema>;
+export type LiveShowsConfig = z.infer<typeof liveShowsSchema>;
 
 /** Readable one-line-per-problem summary of a zod error. */
 export function describeIssues(error: z.ZodError): string[] {

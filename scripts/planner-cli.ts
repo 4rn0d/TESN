@@ -79,7 +79,7 @@ function render(fixturePath: string, out: string, all: boolean) {
   const { fx, doc, plan } = fixturePlan(fixturePath, all);
   const channels = Object.fromEntries(
     plan.channels.map((c) => {
-      const content = contentFor(doc, c.channel.number)!;
+      const content = contentFor(doc, c.channel.number, plan.days)!;
       const { steps, warnings } = rendererSteps(c, plan.tz, new Set(content.pools.map((p) => p.key)));
       return [c.channel.number, { content, plan: { version: "fixture", steps, warnings }, expected: stepsJson(c.steps, plan.tz) }];
     }),

@@ -71,7 +71,26 @@ export function dropReplacementChars(xml: string): string {
   return xml.replace(TEXT_WITH_MARK, (_, text: string) => `>${text.replace(MARKS, " ").replace(/ {2,}/g, " ").trim()}<`);
 }
 
-export type XmltvResult = { xml: string; live: number; enriched: number; channels: Record<string, string> };
+export type XmltvResult = { xml: string; live: number; enriched: number; shows: number; channels: Record<string, string> };
+
+/** A custom show's programme gets the show's description and categories (titles stay ErsatzTV's). */
+function showDetails(inner: string, guide: { desc: string; categories: string[] }) {
+  const rest = inner
+    .replace(/<desc\b[^>]*>[\s\S]*?<\/desc>\s*/g, guide.desc ? "" : "$&")
+    .replace(/<category\b[^>]*>[\s\S]*?<\/category>\s*/g, guide.categories.length ? "" : "$&")
+    .trim();
+  const t = /<title\b[^>]*>[\s\S]*?<\/title>/.exec(rest);
+  const head = t ? rest.slice(0, t.index + t[0].length) : "";
+  const tail = t ? rest.slice(t.index + t[0].length).trim() : rest;
+  return [
+    head,
+    guide.desc && `<desc lang="en">${esc(guide.desc)}</desc>`,
+    ...guide.categories.map((c) => `<category lang="en">${esc(c)}</category>`),
+    tail,
+  ].filter(Boolean);
+}
+/** A show's programme may start a little off its planned time (ErsatzTV's real clock). */
+const SHOW_MATCH_MS = 30 * MIN;
 
 export function rewriteXmltv(xml: string, plan: NetworkPlan): XmltvResult {
   const ids = channelIds(
@@ -80,12 +99,23 @@ export function rewriteXmltv(xml: string, plan: NetworkPlan): XmltvResult {
   );
   let live = 0;
   let enriched = 0;
+  let shows = 0;
   xml = dropReplacementChars(xml);
   const out = xml.replace(/<programme\b([^>]*)>([\s\S]*?)<\/programme>/g, (whole, attrs: string, inner: string) => {
     const t = /<title\b([^>]*)>([\s\S]*?)<\/title>/.exec(inner);
     if (!t) return whole;
     const title = unesc(t[2]).trim();
-    if (!title.startsWith(PREFIX)) return whole;
+    if (!title.startsWith(PREFIX)) {
+      // a custom show: its description and categories, from the plan
+      const ch = ids.get(unesc(/\bchannel="([^"]*)"/.exec(attrs)?.[1] ?? ""));
+      const st = parseXmltvTime(/\bstart="([^"]*)"/.exec(attrs)?.[1] ?? "");
+      const plan_ = ch ? plan.channels.find((c) => c.channel.number === ch) : undefined;
+      const w = st !== null ? toWall(st, plan.tz) : null;
+      const seg = plan_ && w !== null ? plan_.segments.find((s) => s.guide && s.guide.title === title && Math.abs(s.start - w) <= SHOW_MATCH_MS) : undefined;
+      if (!seg?.guide || (!seg.guide.desc && !seg.guide.categories.length)) return whole;
+      shows++;
+      return `<programme${attrs}>\n    ${showDetails(inner, seg.guide).join("\n    ")}\n  </programme>`;
+    }
     live++;
     const channel = ids.get(unesc(/\bchannel="([^"]*)"/.exec(attrs)?.[1] ?? ""));
     const start = parseXmltvTime(/\bstart="([^"]*)"/.exec(attrs)?.[1] ?? "");
@@ -114,5 +144,5 @@ export function rewriteXmltv(xml: string, plan: NetworkPlan): XmltvResult {
     ].filter(Boolean);
     return `<programme${attrs}>\n    ${parts.join("\n    ")}\n  </programme>`;
   });
-  return { xml: out, live, enriched, channels: Object.fromEntries(ids) };
+  return { xml: out, live, enriched, shows, channels: Object.fromEntries(ids) };
 }

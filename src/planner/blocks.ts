@@ -75,10 +75,11 @@ export function buildBlocks({ events, matches, details, timing, tz, now, until, 
         games.sort((a, b) => a.start - b.start);
         const last = games[games.length - 1];
         const start = floor15(games[0].start - timing.preshowMinutes * MIN);
-        let end = ceil15(last.start + ((timing.boMinutes[String(last.bo)] ?? 150) + timing.overrunBufferMinutes) * MIN);
+        const end = ceil15(last.start + ((timing.boMinutes[String(last.bo)] ?? 150) + timing.overrunBufferMinutes) * MIN);
         const title = ev.title + feed.suffix;
         const ended = liveEnds[`${title}|${dayKey(start)}`];
-        if (ended) end = Math.max(start, Math.min(end, toWall(Date.parse(ended), tz)));
+        // an early end shortens the live part only, never the slot (see Block.liveEnd)
+        const cut = ended ? Math.max(start, toWall(Date.parse(ended), tz)) : null;
         const mine = new Set(games.map((g) => g.match.id));
         blocks.push({
           key: feed.liveKey,
@@ -88,7 +89,7 @@ export function buildBlocks({ events, matches, details, timing, tz, now, until, 
           rank: [ev.tier!, ev.regionRank ?? 99, fi],
           start,
           end,
-          endedEarly: !!ended,
+          liveEnd: cut !== null && cut < end ? cut : null,
           games,
           also: (allByDay.get(day) ?? []).filter((g) => !mine.has(g.match.id)).sort((a, b) => a.start - b.start),
         });

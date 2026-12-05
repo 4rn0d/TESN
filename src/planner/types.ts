@@ -1,4 +1,5 @@
 import type { FeedConfig } from "@/config/schema";
+import type { ShowGuide, ShowRun } from "./shows";
 
 /** A match as vlrggapi lists it (/v2/events/matches). Scores are never kept. */
 export type Match = {
@@ -25,9 +26,16 @@ export type Block = {
   feed: FeedConfig;
   /** [tier, region rank, feed index]: lower first. */
   rank: [number, number, number];
+  /** The slot: planned start and end. An early end never moves `end` (see liveEnd). */
   start: number;
   end: number;
-  endedEarly: boolean;
+  /**
+   * When the broadcast really ended, if before `end` (live-end watch). The slot
+   * keeps its end: the rest of it is post-game, then the day goes on as planned,
+   * so the guide published before the end stays right (a TV network fills the
+   * rest of an event's window the same way).
+   */
+  liveEnd: number | null;
   games: Game[];
   /** Same day, same event, not on this feed (EPG "Also today"). */
   also: Game[];
@@ -59,10 +67,16 @@ export type Step =
     }
   | { op: "count"; at: number; content: string; count: number }
   | { op: "epg_start"; at: number; title: string }
-  | { op: "epg_stop"; at: number };
+  | { op: "epg_stop"; at: number }
+  /**
+   * A custom show the renderer runs inside ErsatzTV (rundown, ad breaks,
+   * ending), as one guide entry, ending at `until`. The first candidate whose
+   * pools have items airs (poolHasItems); none: `fallback`, whole items.
+   */
+  | { op: "show"; at: number; until: number; candidates: ShowRun[]; fallback: string };
 
 /** For the timeline: a stretch of the channel, with what it is. */
-export type SegmentKind = "live" | "recap" | "show" | "daypart" | "filler" | "gap";
+export type SegmentKind = "live" | "postgame" | "recap" | "show" | "daypart" | "filler" | "gap";
 export type Segment = {
   kind: SegmentKind;
   start: number;
@@ -71,5 +85,7 @@ export type Segment = {
   content: string;
   /** Length unknown until ErsatzTV plays it (one item of a pool): the end is an estimate. */
   estimated?: boolean;
+  /** A custom show: its guide texts (the XMLTV rewrite adds them to its programme). */
+  guide?: ShowGuide;
   block?: Block;
 };

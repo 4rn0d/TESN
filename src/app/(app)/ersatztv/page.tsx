@@ -164,7 +164,7 @@ async function Body({ searchParams }: Pick<PageProps<"/ersatztv">, "searchParams
 
       <Section
         title="Live-end watch"
-        intro={`Every 2 minutes: each block on air whose broadcast has a Twitch channel is checked with streamlink. Offline ${doc.liveWatch.offlineChecks} times in a row (never in its first ${doc.liveWatch.minLiveMinutes} min) → the block ends there and renderer-driven channels carrying it are reset, so the recap starts now.`}
+        intro={`Every 2 minutes: each block on air whose broadcast has a Twitch channel is checked with streamlink. Offline ${doc.liveWatch.offlineChecks} times in a row (never in its first ${doc.liveWatch.minLiveMinutes} min) → renderer-driven channels carrying it are reset: post-game until the end of the block's slot, then the schedule as published, so guides already downloaded stay right.`}
         actions={
           <form action={runJobNow}>
             <Hidden name="job" value="live-watch" />
