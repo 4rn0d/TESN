@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0](https://github.com/4rn0d/TESN/compare/v0.3.0...v0.4.0) (2026-12-05)
+
+
+### Features
+
+* added custom programmable shows ([9871f2a](https://github.com/4rn0d/TESN/commit/9871f2afd84a4c9fd36e9bc14f94e7d0418bbec9))
+
+
+### Bug Fixes
+
+* ads shows as show content ([39e6adc](https://github.com/4rn0d/TESN/commit/39e6adc572042a6a57e1364b3b87c73c59939d1a))
+* anchored shows now have specific days ([daebeb8](https://github.com/4rn0d/TESN/commit/daebeb859b70c61e1db35787aa9a59dc0bf2f074))
+* upper-finals are now by default bo3 ([283c9d6](https://github.com/4rn0d/TESN/commit/283c9d69db79dc77b3698f74f6c458ee62b0ad31))
+
 ## [0.3.0](https://github.com/4rn0d/TESN/compare/v0.2.0...v0.3.0) (2026-12-04)
 
 
