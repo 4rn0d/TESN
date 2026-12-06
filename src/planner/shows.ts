@@ -48,9 +48,9 @@ export function teamsOf(matches: DayMatch[]): string[] {
 /** {teams} in a pool query: `title:"Sentinels" OR title:"Cloud9"`. */
 export const teamsQuery = (teams: string[]) => teams.map((t) => `title:"${t.replace(/"/g, "")}"`).join(" OR ");
 
-/** Pools of a channel whose query has {teams}: declared per day, usable in shows only. */
+/** Pools of a channel (resolved: see resolveChannel) whose query has {teams}: declared per day, usable in shows only. */
 export const templatedPools = (ch: Pick<ChannelConfig, "pools">) =>
-  new Set(ch.pools.filter((p) => p.query.includes(TEAMS_PLACEHOLDER)).map((p) => p.key));
+  new Set(ch.pools.flatMap((p) => (typeof p !== "string" && p.query.includes(TEAMS_PLACEHOLDER) ? [p.key] : [])));
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

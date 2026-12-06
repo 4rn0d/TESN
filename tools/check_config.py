@@ -23,6 +23,14 @@ sys.stdout.reconfigure(encoding="utf-8")
 from tesn_scripts import load, tz_name
 
 
+def resolve_pools(doc):
+    """Channels list shared pools by key (doc["pools"]): spell them out, as the scripts had them."""
+    library = {p["key"]: p for p in doc.get("pools", [])}
+    for c in doc["channels"]:
+        c["pools"] = [library[p] if isinstance(p, str) else p for p in c["pools"]]
+    return doc
+
+
 def rebuild(doc, events, mods):
     s, t, w = doc["settings"], doc["timing"], doc["liveWatch"]
     vct_ch = next(c for c in doc["channels"] if c["role"] == "vct")
@@ -132,7 +140,7 @@ def actual(mod, name, want):
 
 def main(scripts_dir, export_path, events_path):
     with open(export_path, encoding="utf-8") as f:
-        doc = json.load(f)
+        doc = resolve_pools(json.load(f))
     with open(events_path, encoding="utf-8") as f:
         events = json.load(f)
     mods = load(scripts_dir)

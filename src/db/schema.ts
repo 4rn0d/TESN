@@ -98,7 +98,11 @@ export const renderChannel = sqliteTable("render_channel", {
   lastResetAt: text("last_reset_at"),
   lastResetReason: text("last_reset_reason"),
   lastResetResult: text("last_reset_result"),
+  /** What the renderer found in each declared pool at its last build (pool key → ok | empty | failed). */
+  poolStatus: text("pool_status", { mode: "json" }).$type<Record<string, PoolStatus>>(),
 });
+
+export type PoolStatus = "ok" | "empty" | "failed";
 
 /** A broadcast that went offline before its planned end (live-end watch). Key: "block title|YYYY-MM-DD". */
 export const liveEnd = sqliteTable("live_end", {
@@ -140,6 +144,9 @@ export const pool = sqliteTable(
     kind: text("kind", { enum: ["search", "collection"] }).notNull(),
     query: text("query").notNull(),
     order: text("order", { enum: ["shuffle", "chronological"] }).notNull(),
+    note: text("note").notNull().default(""),
+    /** A shared pool listed by key (the library is in settings "pools"); kind/query/order are a copy. */
+    shared: integer("shared", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [uniqueIndex("pool_channel_key").on(t.channelId, t.key)],
 );

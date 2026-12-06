@@ -46,7 +46,9 @@ async function capture(out: string, ids: number[]) {
   const capturedAt = new Date().toISOString();
   const now = Date.parse(capturedAt);
   const matches: Match[] = [];
-  for (const id of eventIds) matches.push(...(await fetchEventMatches(api, id)));
+  // live or finished matches have no unix_timestamp: their listed start instead
+  for (const id of eventIds)
+    matches.push(...(await fetchEventMatches(api, id)).map(({ listed, ...m }) => ({ ...m, timestamp: m.timestamp ?? listed })));
   const inWindow = matches.filter((m) => {
     const t = m.timestamp ? parseVlrTimestamp(m.timestamp) : null;
     return t !== null && t >= now - 2 * DAY && t <= now + 5 * DAY;

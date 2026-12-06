@@ -126,6 +126,65 @@ eventOverrides:
         relaySearch: library_id:24 AND title:"Red Bull Feed"
         dispatcharrUuid: null
         remoteStreamYaml: null
+# Shared pools: any channel lists them by key. A channel can also have its own pool,
+# or its own version of a shared one (SHOWS below). Each channel lists its pools in
+# ErsatzTV's declaration order.
+pools:
+  - key: RECAP
+    kind: search
+    query: library_name:"VCT Highlights" AND released_inthelast:"2 days"
+    order: shuffle
+    note: Highlights from the last 2 days
+  - key: REPLAY
+    kind: search
+    query: library_name:"VCT Matches" OR (library_name:"VCT Classics" AND title:"FULL MATCH")
+    order: shuffle
+    note: Full matches, recent and classic
+  - key: OVERNIGHT
+    kind: search
+    query: library_name:"VCT Classics" OR library_name:"VCT Highlights"
+    order: shuffle
+    note: Classics and highlights for the night
+  - key: FILLER
+    kind: search
+    query: library_id:18
+    order: shuffle
+    note: Ads and bumpers that close gaps exactly
+  - key: SHOWS_NEW
+    kind: search
+    query: (library_name:"Studio - Plat Chat" OR library_name:"Studio - Vodfathers" OR library_name:"Studio - Airen" OR library_name:"Studio - Thinking Mans Valorant") AND released_inthelast:"7 days"
+    order: shuffle
+    note: Studio shows from the last week
+  - key: PLATCHAT
+    kind: search
+    query: library_name:"Studio - Plat Chat"
+    order: chronological
+    note: Plat Chat episodes, oldest first
+  - key: HIGHLIGHTS_1D
+    kind: search
+    query: library_name:"VCT Highlights" AND released_inthelast:"1 days"
+    order: chronological
+    note: Highlights from the last day
+  - key: HIGHLIGHTS_7D
+    kind: search
+    query: library_name:"VCT Highlights" AND released_inthelast:"7 days"
+    order: chronological
+    note: Highlights from the last week
+  - key: TEAM_HIGHLIGHTS
+    kind: search
+    query: library_name:"VCT Highlights" AND ({teams})
+    order: shuffle
+    note: Highlights of the day's teams (shows only)
+  - key: CLASSICS
+    kind: search
+    query: library_name:"VCT Classics" AND title:"FULL MATCH"
+    order: shuffle
+    note: Classic full matches
+  - key: BUMPERS
+    kind: search
+    query: library_name:"Bumpers"
+    order: shuffle
+    note: "\"Up next\" bumpers that end shows"
 channels:
   - number: "101"
     name: TESN Main Event
@@ -134,26 +193,15 @@ channels:
       - LIVE_AMERICAS
       - LIVE_REDBULL
     pools:
-      - key: RECAP
-        kind: search
-        query: library_name:"VCT Highlights" AND released_inthelast:"2 days"
-        order: shuffle
+      - RECAP
       - key: SHOWS
         kind: search
         query: library_name:"Studio - Vodfathers" OR library_name:"Studio - Airen" OR library_name:"Studio - Thinking Mans Valorant"
         order: shuffle
-      - key: REPLAY
-        kind: search
-        query: library_name:"VCT Matches" OR (library_name:"VCT Classics" AND title:"FULL MATCH")
-        order: shuffle
-      - key: OVERNIGHT
-        kind: search
-        query: library_name:"VCT Classics" OR library_name:"VCT Highlights"
-        order: shuffle
-      - key: FILLER
-        kind: search
-        query: library_id:18
-        order: shuffle
+        note: Studio shows
+      - REPLAY
+      - OVERNIGHT
+      - FILLER
     dayparts:
       - start: 6
         end: 12
@@ -187,54 +235,22 @@ channels:
     liveKeys:
       - LIVE_AMERICAS
     pools:
-      - key: RECAP
-        kind: search
-        query: library_name:"VCT Highlights" AND released_inthelast:"2 days"
-        order: shuffle
+      - RECAP
       - key: SHOWS
         kind: search
         query: library_name:"Studio - Plat Chat" OR library_name:"Studio - Vodfathers" OR library_name:"Studio - Airen" OR library_name:"Studio - Thinking Mans Valorant"
         order: shuffle
-      - key: SHOWS_NEW
-        kind: search
-        query: (library_name:"Studio - Plat Chat" OR library_name:"Studio - Vodfathers" OR library_name:"Studio - Airen" OR library_name:"Studio - Thinking Mans Valorant") AND released_inthelast:"7 days"
-        order: shuffle
-      - key: PLATCHAT
-        kind: search
-        query: library_name:"Studio - Plat Chat"
-        order: chronological
-      - key: REPLAY
-        kind: search
-        query: library_name:"VCT Matches" OR (library_name:"VCT Classics" AND title:"FULL MATCH")
-        order: shuffle
-      - key: OVERNIGHT
-        kind: search
-        query: library_name:"VCT Classics" OR library_name:"VCT Highlights"
-        order: shuffle
-      - key: FILLER
-        kind: search
-        query: library_id:18
-        order: shuffle
-      - key: HIGHLIGHTS_1D
-        kind: search
-        query: library_name:"VCT Highlights" AND released_inthelast:"1 days"
-        order: chronological
-      - key: HIGHLIGHTS_7D
-        kind: search
-        query: library_name:"VCT Highlights" AND released_inthelast:"7 days"
-        order: chronological
-      - key: TEAM_HIGHLIGHTS
-        kind: search
-        query: library_name:"VCT Highlights" AND ({teams})
-        order: shuffle
-      - key: CLASSICS
-        kind: search
-        query: library_name:"VCT Classics" AND title:"FULL MATCH"
-        order: shuffle
-      - key: BUMPERS
-        kind: search
-        query: library_name:"Bumpers"
-        order: shuffle
+        note: Studio shows, Plat Chat included
+      - SHOWS_NEW
+      - PLATCHAT
+      - REPLAY
+      - OVERNIGHT
+      - FILLER
+      - HIGHLIGHTS_1D
+      - HIGHLIGHTS_7D
+      - TEAM_HIGHLIGHTS
+      - CLASSICS
+      - BUMPERS
     dayparts:
       - start: 6
         end: 12

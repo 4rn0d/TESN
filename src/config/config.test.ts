@@ -74,7 +74,7 @@ describe("config store", () => {
     const bad = sample();
     const main = bad.channels.find((c) => c.role === "main_event")!;
     main.liveKeys.push("LIVE_EMEA"); // EMEA has no relay search in the sample
-    main.pools.push({ key: "LIVE_AMERICAS", kind: "search", query: "x", order: "shuffle" });
+    main.pools.push({ key: "LIVE_AMERICAS", kind: "search", query: "x", order: "shuffle", note: "" });
     const result = saveConfig(bad);
     expect(result.ok).toBe(false);
     if (!result.ok) {

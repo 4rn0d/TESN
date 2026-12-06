@@ -8,6 +8,7 @@ import {
   describeIssues,
   liveShowsSchema,
   liveWatchSchema,
+  poolSchema,
   showSchema,
   regionSchema,
   subregionSchema,
@@ -27,6 +28,8 @@ import {
   DEFAULT_SETTINGS,
   DEFAULT_TIMING,
 } from "./defaults";
+import { hoistSharedPools } from "./pool-refs";
+import { ensureChannelPools } from "./pools";
 
 export * from "./defaults";
 
@@ -74,7 +77,7 @@ export function loadConfig(db: Db = getDb()): ConfigDoc {
   const anchored = db.select().from(t.anchoredShow).orderBy(asc(t.anchoredShow.position)).all();
   const graphics = db.select().from(t.graphicsPreset).orderBy(asc(t.graphicsPreset.position)).all();
 
-  return {
+  const doc: ConfigDoc = {
     version: 2,
     settings: readGroup(db, "settings", settingsSchema, DEFAULT_SETTINGS),
     timing: readGroup(db, "timing", timingSchema, DEFAULT_TIMING),
@@ -101,6 +104,7 @@ export function loadConfig(db: Db = getDb()): ConfigDoc {
       region: o.region,
       extraFeeds: feeds.filter((f) => f.overrideId === o.id).map(toFeed),
     })),
+    pools: readGroup(db, "pools", z.array(poolSchema), []),
     channels: channels.map((c) => ({
       number: c.number,
       name: c.name,
@@ -108,7 +112,7 @@ export function loadConfig(db: Db = getDb()): ConfigDoc {
       liveKeys: c.liveKeys,
       pools: pools
         .filter((p) => p.channelId === c.id)
-        .map((p) => ({ key: p.key, kind: p.kind, query: p.query, order: p.order })),
+        .map((p) => (p.shared ? p.key : { key: p.key, kind: p.kind, query: p.query, order: p.order, note: p.note })),
       dayparts: dayparts
         .filter((d) => d.channelId === c.id)
         .map((d) => ({
@@ -132,6 +136,9 @@ export function loadConfig(db: Db = getDb()): ConfigDoc {
       options: g.options,
     })),
   };
+  // saved before shared pools: nothing in "pools" yet, so share what's identical (stored on the next save)
+  const hasLibrary = !!db.select().from(t.settings).where(eq(t.settings.key, "pools")).get();
+  return hasLibrary ? doc : hoistSharedPools(doc);
 }
 
 export type SaveResult = { ok: true; doc: ConfigDoc } | { ok: false; errors: string[] };
@@ -156,6 +163,7 @@ export function saveConfig(input: unknown, db: Db = getDb()): SaveResult {
       ["regions", doc.regions.map(regionFields)],
       ["shows", doc.shows],
       ["liveShows", doc.liveShows],
+      ["pools", doc.pools],
     ] as const) {
       const json = JSON.stringify(value);
       const updatedAt = new Date().toISOString();
@@ -194,7 +202,12 @@ export function saveConfig(input: unknown, db: Db = getDb()): SaveResult {
         .values({ position: i, number: c.number, name: c.name, role: c.role, liveKeys: c.liveKeys })
         .returning({ id: t.channel.id })
         .get();
-      c.pools.forEach((p, j) => tx.insert(t.pool).values({ channelId: id, position: j, ...p }).run());
+      const library = new Map(doc.pools.map((p) => [p.key, p]));
+      c.pools.forEach((p, j) => {
+        const shared = typeof p === "string";
+        const def = shared ? library.get(p)! : p;
+        tx.insert(t.pool).values({ channelId: id, position: j, ...def, shared }).run();
+      });
       c.dayparts.forEach((d, j) =>
         tx
           .insert(t.daypart)
@@ -230,10 +243,14 @@ export function saveConfig(input: unknown, db: Db = getDb()): SaveResult {
   return { ok: true, doc };
 }
 
-/** Load, change, validate, save. The callback edits a copy of the document. */
+/**
+ * Load, change, validate, save. The callback edits a copy of the document.
+ * Channels then pick up the shared pools their dayparts and shows need.
+ */
 export function updateConfig(change: (doc: ConfigDoc) => void | string, db: Db = getDb()): SaveResult {
   const doc = structuredClone(loadConfig(db));
   const problem = change(doc);
   if (typeof problem === "string") return { ok: false, errors: [problem] };
+  ensureChannelPools(doc);
   return saveConfig(doc, db);
 }

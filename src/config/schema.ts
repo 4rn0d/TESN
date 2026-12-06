@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DEFAULT_CLASSIFICATION, DEFAULT_LIVE_SHOWS, DEFAULT_REGIONS, DEFAULT_SHOWS } from "./defaults";
+import { hoistSharedPools, isShared, poolKeyOf, resolvePools } from "./pool-refs";
 
 // The config document: what YAML export/import carries, and what every editor
 // validates against. Field names are the app's; tools/check_config.py maps
@@ -168,7 +169,12 @@ export const poolSchema = z.object({
   kind: z.enum(POOL_KINDS),
   query: z.string().trim().min(1),
   order: z.enum(POOL_ORDERS),
+  /** What the pool is for, shown in the UI only. */
+  note: z.string().trim().default(""),
 });
+
+/** A channel's pool: a shared pool's key (the config's `pools`), or a full pool of its own. */
+export const channelPoolSchema = z.union([key, poolSchema]);
 
 export const daypartSchema = z
   .object({
@@ -279,7 +285,8 @@ export const channelSchema = z.object({
   name: z.string().trim().min(1),
   role: z.enum(CHANNEL_ROLES),
   liveKeys: z.array(key),
-  pools: z.array(poolSchema),
+  /** In declaration order (ErsatzTV seeds each pool's shuffle with its index). */
+  pools: z.array(channelPoolSchema),
   dayparts: z.array(daypartSchema),
   anchoredShows: z.array(anchoredShowSchema),
 });
@@ -305,6 +312,12 @@ function fillDefaults(input: unknown): unknown {
   doc.graphics ??= [];
   doc.shows ??= DEFAULT_SHOWS;
   doc.liveShows ??= DEFAULT_LIVE_SHOWS;
+  // before shared pools: identical pools across channels become shared
+  if (doc.pools === undefined && Array.isArray(doc.channels)) return fillRegions(hoistSharedPools(doc));
+  return fillRegions(doc);
+}
+
+function fillRegions(doc: Record<string, unknown>): Record<string, unknown> {
   if (!Array.isArray(doc.regions)) doc.regions = DEFAULT_REGIONS;
   else
     doc.regions = doc.regions.map((r: unknown) => {
@@ -324,6 +337,8 @@ export const configSchema = z.preprocess(fillDefaults, z
     classification: classificationSchema,
     regions: z.array(regionSchema),
     eventOverrides: z.array(eventOverrideSchema),
+    /** Shared pools: any channel can list them by key. */
+    pools: z.array(poolSchema),
     channels: z.array(channelSchema),
     graphics: z.array(graphicsSchema),
     shows: z.array(showSchema),
@@ -357,7 +372,7 @@ export const configSchema = z.preprocess(fillDefaults, z
     // shows
     const showsByKey = new Map(doc.shows.map((s) => [s.key, s]));
     for (const k of dup(doc.shows, (s) => s.key)) issue(["shows"], `show ${k} is defined twice`);
-    const allPoolKeys = new Set([...doc.channels.flatMap((c) => c.pools.map((p) => p.key)), ...IMPLICIT_POOLS]);
+    const allPoolKeys = new Set([...doc.pools.map((p) => p.key), ...doc.channels.flatMap((c) => c.pools.map(poolKeyOf)), ...IMPLICIT_POOLS]);
     const presets = new Set(doc.graphics.map((g) => g.name));
     doc.shows.forEach((s, si) => {
       const at = ["shows", si];
@@ -382,6 +397,11 @@ export const configSchema = z.preprocess(fillDefaults, z
       if (k && !showsByKey.has(k)) issue(["liveShows", field], `live shows: ${field} names unknown show ${k}`);
 
     const feedsByKey = new Map(allFeeds(doc).map((f) => [f.liveKey, f]));
+    for (const k of dup(doc.pools, (p) => p.key)) issue(["pools"], `shared pool ${k} is defined twice`);
+    doc.pools.forEach((p, pi) => {
+      if (feedsByKey.has(p.key)) issue(["pools", pi], `shared pool ${p.key} has the name of a live feed; rename the pool`);
+    });
+    const library = new Set(doc.pools.map((p) => p.key));
     doc.channels.forEach((c, ci) => {
       for (const k of c.liveKeys) {
         const f = feedsByKey.get(k);
@@ -390,20 +410,24 @@ export const configSchema = z.preprocess(fillDefaults, z
         else if (!f.relaySearch)
           issue(["channels", ci, "liveKeys"], `channel ${c.number} carries ${k}, which has no relay search yet: set it on the broadcast first`);
       }
-      for (const p of c.pools)
-        if (feedsByKey.has(p.key))
+      for (const p of c.pools) {
+        if (isShared(p)) {
+          if (!library.has(p)) issue(["channels", ci, "pools"], `channel ${c.number}: shared pool ${p} doesn't exist`);
+        } else if (feedsByKey.has(p.key))
           issue(["channels", ci, "pools"], `channel ${c.number}: pool ${p.key} has the name of a live feed; rename the pool`);
-      for (const k of dup(c.pools, (p) => p.key))
-        issue(["channels", ci, "pools"], `channel ${c.number}: pool ${k} is defined twice`);
-      const pools = new Set(c.pools.map((p) => p.key));
-      const templated = new Set(c.pools.filter((p) => p.query.includes(TEAMS_PLACEHOLDER)).map((p) => p.key));
+      }
+      for (const k of dup(c.pools, poolKeyOf))
+        issue(["channels", ci, "pools"], `channel ${c.number}: pool ${k} is listed twice`);
+      const resolved = resolvePools(c, doc.pools);
+      const pools = new Set(resolved.map((p) => p.key));
+      const templated = new Set(resolved.filter((p) => p.query.includes(TEAMS_PLACEHOLDER)).map((p) => p.key));
       const available = new Set([...pools, ...IMPLICIT_POOLS]);
       /** A show placed on this channel: every pool it (or a fallback show) draws from is the channel's. */
       const checkShow = (key: string, path: (string | number)[], where: string) => {
         const s = showsByKey.get(key);
         if (!s) return;
         for (const p of showPools(s, doc.shows))
-          if (!available.has(p)) issue(path, `channel ${c.number}: ${where} airs show ${key}, which uses pool ${p}: add it to the channel`);
+          if (!available.has(p)) issue(path, `channel ${c.number}: ${where} airs show ${key}, which uses pool ${p}: add it to the channel, or make it a shared pool`);
       };
       c.dayparts.forEach((d, di) => {
         if (!pools.has(d.pool) && !showsByKey.has(d.pool))

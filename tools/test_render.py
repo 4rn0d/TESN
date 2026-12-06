@@ -14,6 +14,7 @@ import importlib.util
 import json
 import sys
 import tempfile
+import urllib.parse
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -319,6 +320,35 @@ def main(path):
             else:
                 print(f"PASS {number}: stable shuffle: {len(wraps)} pools behind playlists, declared after "
                       f"the {len(base)} pools")
+
+            # 7) pool status: the plan request reports what each declared pool had
+            #    (TESN Control's Pools page); EMPTY has nothing, BROKEN is refused by ErsatzTV
+            class FakeStatus(FakeShows):
+                def add_search(self, build_id, model):
+                    if model.kwargs["key"] == "BROKEN":
+                        raise RuntimeError("bad query")
+                    super().add_search(build_id, model)
+
+            asked = []
+
+            def serve_status(p, ch=ch):
+                asked.append(p)
+                if p.endswith("/content"):
+                    extra = [{"key": k, "kind": "search", "query": k, "order": "chronological"} for k in ("EMPTY", "BROKEN")]
+                    return {**ch["content"], "pools": ch["content"]["pools"] + extra}
+                return ch["plan"]
+
+            build(mod, number, start, tz, serve_status, FakeStatus)
+            plan_q = next((urllib.parse.parse_qs(urllib.parse.urlparse(p).query) for p in asked if "/plan?" in p), {})
+            reported = dict(e.rsplit(":", 1) for e in (plan_q.get("pools") or [""])[0].split(",") if e)
+            want_status = {**{p["key"]: "ok" for p in ch["content"]["pools"]}, "EMPTY": "empty", "BROKEN": "failed"}
+            if reported != want_status:
+                failures += 1
+                diff = {k: (want_status.get(k), reported.get(k)) for k in set(want_status) | set(reported)
+                        if want_status.get(k) != reported.get(k)}
+                print(f"FAIL {number}: pool status (want, reported): {diff}")
+            else:
+                print(f"PASS {number}: pool status reported for {len(reported)} pools (EMPTY empty, BROKEN failed)")
 
         # 3) app down, nothing saved: content from nowhere, FILLER-only grid still reaches the finish
         with tempfile.TemporaryDirectory() as empty:

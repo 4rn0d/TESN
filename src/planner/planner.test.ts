@@ -1,3 +1,4 @@
+import { resolveChannel } from "@/config/pool-refs";
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseConfigText } from "@/config/io";
@@ -133,7 +134,7 @@ describe("allocation", () => {
 });
 
 describe("channel build", () => {
-  const channel = (over: Partial<ChannelConfig>): ChannelConfig => ({ ...doc.channels.find((c) => c.role === "vct")!, ...over });
+  const channel = (over: Partial<ChannelConfig>): ChannelConfig => ({ ...resolveChannel(doc.channels.find((c) => c.role === "vct")!, doc.pools), ...over });
   const start = Date.UTC(2026, 11, 7, 6); // Monday 06:00, wall
 
   it("plays the day grid around an anchored show at its time when nothing is live", () => {
@@ -207,7 +208,7 @@ describe("channel build", () => {
 });
 
 describe("custom shows", () => {
-  const vctChannel = doc.channels.find((c) => c.role === "vct")!;
+  const vctChannel = resolveChannel(doc.channels.find((c) => c.role === "vct")!, doc.pools);
   const start = Date.UTC(2026, 11, 7, 6); // Monday 06:00, wall
   const show = (key: string) => doc.shows.find((s) => s.key === key)!;
   const morning = (pool: string) => ({

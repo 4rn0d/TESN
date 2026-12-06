@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { requireUser } from "@/auth/dal";
+import { poolKeyOf } from "@/config/pools";
 import { deleteShow, saveLiveShows, saveShow } from "@/config/actions";
 import { formatRundown, RUNDOWN_HELP } from "@/config/rundown";
 import { TEAMS_PLACEHOLDER, type ConfigDoc, type ShowConfig } from "@/config/schema";
@@ -62,7 +63,7 @@ async function Body({ searchParams }: Pick<PageProps<"/shows">, "searchParams">)
   const { saved, error } = await searchParams;
   const doc = loadConfig();
   const keys = doc.shows.map((s) => s.key);
-  const pools = [...new Set(doc.channels.flatMap((c) => c.pools.map((p) => p.key)))].sort();
+  const pools = [...new Set([...doc.pools.map((p) => p.key), ...doc.channels.flatMap((c) => c.pools.map(poolKeyOf))])].sort();
   const ls = doc.liveShows;
 
   return (
@@ -155,7 +156,7 @@ function ShowForm({ show, keys, pools, presets }: { show?: ShowConfig; keys: str
         defaultValue={show ? formatRundown(show.rundown) : ""}
         hint={
           <>
-            {RUNDOWN_HELP}. Pools: <span className="font-mono">{pools.join(" ")}</span> (the airing channel must have them).
+            {RUNDOWN_HELP}. Pools: <span className="font-mono">{pools.join(" ")}</span> (a shared pool is added to the channels that air the show; a channel-only pool must be on that channel).
           </>
         }
       />

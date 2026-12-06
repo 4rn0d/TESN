@@ -5,7 +5,7 @@ No planning here. TESN Control computes every step; this script fetches them
 and calls the matching etv_client method for each, in order:
 
   define_content  GET  <app>/api/etv/<channel>/content   -> add_search / add_collection
-  build_playout   GET  <app>/api/etv/<channel>/plan?from=<current>&to=<finish>
+  build_playout   GET  <app>/api/etv/<channel>/plan?from=<current>&to=<finish>&pools=<status>
                   -> pad_until_exact / add_count / start_epg_group / stop_epg_group,
                      and custom shows (op "show": rundown, ad breaks, ending; run_show)
 
@@ -123,6 +123,8 @@ class Renderer:
         self.content = None
         self.declared = set()
         self.alias = {}  # pool key -> key of the playlist that wraps it (stable shuffle)
+        self.status = {}  # pool key -> "ok" | "empty" | "failed" (sent with the plan request)
+        self.peekable = set()  # declared pools peek_next answered for
         self.tz = None
         self.filler_kind = True  # off after ErsatzTV (or an old etv_client) refuses it
 
@@ -433,11 +435,34 @@ class Renderer:
                     api.add_search(build_id, ContentSearch(key=p["key"], query=p["query"], order=p["order"]))
                 self.declared.add(p["key"])
             except Exception as e:
+                self.status[p["key"]] = "failed"
                 self.log(f"!! content {p['key']} FAILED ({p['query']!r}): {e!r}"[:400])
+        self.check_pools(api, build_id)
         if self.content.get("stableShuffle"):
             self.wrap_shuffled(api, build_id)
+        empty = sorted(k for k, v in self.status.items() if v == "empty")
         self.log(f"content: {len(self.declared)}/{len(self.content['pools'])} pools declared"
-                 + (f", {len(self.alias)} as playlists" if self.alias else "") + f" (etv_client {_client_version()})")
+                 + (f", {len(self.alias)} as playlists" if self.alias else "") + f" (etv_client {_client_version()})"
+                 + (f"; empty: {', '.join(empty)}" if empty else ""))
+
+    def check_pools(self, api, build_id):
+        """Whether each declared pool has an item (TESN Control shows it on the Pools page).
+        peek_next fails on a pool with nothing in it; it doesn't move the pool."""
+        self.peekable = set()
+        for p in self.content["pools"]:
+            key = p["key"]
+            if key not in self.declared:
+                continue
+            try:
+                ms = int(api.peek_next(build_id, key).milliseconds)
+                self.peekable.add(key)
+                self.status[key] = "ok" if ms > 0 else "empty"
+            except Exception:
+                self.status[key] = "empty"
+
+    def status_param(self):
+        """KEY:ok,KEY:empty,… for the plan request."""
+        return ",".join(f"{k}:{v}" for k, v in sorted(self.status.items()))
 
     def wrap_shuffled(self, api, build_id):
         """Each shuffled pool (FILLER aside) behind a one-entry playlist, declared after every
@@ -452,9 +477,7 @@ class Renderer:
             key = p["key"]
             if p.get("order") != "shuffle" or key == FILLER or key not in self.declared:
                 continue
-            try:
-                api.peek_next(build_id, key)
-            except Exception:
+            if key not in self.peekable:
                 continue  # empty pool: left as it is (fallbacks handle it as before)
             wrapper = f"{key}__PL"
             try:
@@ -483,7 +506,10 @@ class Renderer:
         path = os.path.join(STATE_DIR, f"plan_{self.channel}.json")
         plan, source = None, "app"
         try:
-            q = urllib.parse.urlencode({"from": start.isoformat(), "to": fin.isoformat()})
+            params = {"from": start.isoformat(), "to": fin.isoformat()}
+            if self.status:
+                params["pools"] = self.status_param()
+            q = urllib.parse.urlencode(params)
             plan = _get(f"/api/etv/{urllib.parse.quote(self.channel)}/plan?{q}", PLAN_TIMEOUT)
             _save(path, plan)
         except Exception as e:

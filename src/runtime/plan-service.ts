@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { renderChannel } from "@/db/schema";
+import { renderChannel, type PoolStatus } from "@/db/schema";
 import { allFeeds, type ConfigDoc } from "@/config/schema";
 import { loadConfig } from "@/config/store";
 import { classify } from "@/events/classify";
@@ -11,6 +11,7 @@ import { planNetwork } from "@/planner/plan";
 import { POSTGAME, type ChannelPlan } from "@/planner/build";
 import { dayPoolKey, teamsOf, teamsQuery, templatedPools, type DayInfo, type ShowRun } from "@/planner/shows";
 import { TEAMS_PLACEHOLDER } from "@/config/schema";
+import { resolveChannel } from "@/config/pool-refs";
 import { isoLocal, isoUtc, toInstant } from "@/planner/time";
 import { loadLiveEnds } from "./live-ends";
 
@@ -48,8 +49,9 @@ export function fillerPool(doc: ConfigDoc) {
  * that day), after every other pool so the others keep their shuffle seeds.
  */
 export function contentFor(doc: ConfigDoc, number: string, days: DayInfo = new Map()) {
-  const ch = doc.channels.find((c) => c.number === number);
-  if (!ch) return null;
+  const found = doc.channels.find((c) => c.number === number);
+  if (!found) return null;
+  const ch = resolveChannel(found, doc.pools);
   const templated = templatedPools(ch);
   const perDay = ch.pools
     .filter((p) => templated.has(p.key))
@@ -188,8 +190,29 @@ export function liveSignature(cp: ChannelPlan, tz: string, fromWall: number, toW
     .map((p) => `${p.block.key}|${p.title}|${isoUtc(toInstant(p.start, tz))}|${isoUtc(toInstant(p.end, tz))}`);
 }
 
-/** The plan served to one renderer build; records that the channel is renderer-driven. */
-export function servePlan(number: string, fromMs: number, toMs: number, db: Db = getDb()) {
+const POOL_STATUSES: readonly PoolStatus[] = ["ok", "empty", "failed"];
+
+/**
+ * The renderer's `pools` parameter: what each declared pool had at the build
+ * (KEY:ok,KEY:empty,KEY:failed). Malformed entries are dropped; null when absent.
+ */
+export function parsePoolStatus(raw: string | null): Record<string, PoolStatus> | null {
+  if (raw === null) return null;
+  const out: Record<string, PoolStatus> = {};
+  for (const entry of raw.split(",")) {
+    const i = entry.lastIndexOf(":");
+    const key = entry.slice(0, i);
+    const status = entry.slice(i + 1) as PoolStatus;
+    if (i > 0 && /^[A-Z][A-Z0-9_]*(@\d{4}-\d\d-\d\d)?$/.test(key) && POOL_STATUSES.includes(status)) out[key] = status;
+  }
+  return out;
+}
+
+/**
+ * The plan served to one renderer build; records that the channel is
+ * renderer-driven, and what its pools had (`poolStatus`, from renderers that report it).
+ */
+export function servePlan(number: string, fromMs: number, toMs: number, db: Db = getDb(), poolStatus: Record<string, PoolStatus> | null = null) {
   const { doc, plan } = planWindow(fromMs, toMs, db);
   const content = contentFor(doc, number, plan.days);
   const cp = plan.channels.find((c) => c.channel.number === number);
@@ -214,6 +237,7 @@ export function servePlan(number: string, fromMs: number, toMs: number, db: Db =
     lastTo: isoUtc(toMs),
     lastSteps: steps.length,
     liveSignature: signature,
+    ...(poolStatus ? { poolStatus } : {}),
   };
   db.insert(renderChannel).values({ number, ...row }).onConflictDoUpdate({ target: renderChannel.number, set: row }).run();
   return {

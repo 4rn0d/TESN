@@ -1,7 +1,7 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { settings, vlrMatch } from "@/db/schema";
-import { DAY, parseVlrTimestamp } from "./time";
+import { DAY, parseVlrTimestamp, toInstant } from "./time";
 import type { Match, MatchDetails } from "./types";
 
 type Db = ReturnType<typeof getDb>;
@@ -22,6 +22,9 @@ const LAST_LISTS = "matches.lastRefresh";
 type ApiMatch = {
   match_id: string | number;
   unix_timestamp?: string;
+  /** As vlr lists it, in US Eastern time: "Sun, December 6, 2026" and "5:00 PM". */
+  date?: string;
+  time?: string;
   event_series?: string;
   status?: string;
   team1?: { name?: string };
@@ -30,8 +33,32 @@ type ApiMatch = {
 
 const base = (url: string) => url.replace(/\/+$/, "");
 
+/** The time zone of vlr's listed date and time (checked against unix_timestamp: 3:00 AM = 08:00 UTC in December). */
+export const VLR_LISTED_TZ = "America/New_York";
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * A match's start from vlr's listed date and time ("Sun, December 6, 2026",
+ * "5:00 PM", US Eastern), as a vlrggapi timestamp (UTC). vlrggapi drops
+ * unix_timestamp once a match is live or over: this is the fallback for a match
+ * never seen before then. null when either part is missing or unreadable.
+ */
+export function listedTimestamp(date: string | undefined, time: string | undefined): string | null {
+  const d = /(\w+) (\d{1,2}), (\d{4})/.exec(date ?? "");
+  const t = /^(\d{1,2}):(\d{2}) ([AP]M)$/i.exec((time ?? "").trim());
+  const month = d ? MONTHS.indexOf(d[1].toLowerCase()) : -1;
+  if (!d || !t || month < 0) return null;
+  const hour = (+t[1] % 12) + (t[3].toUpperCase() === "PM" ? 12 : 0);
+  const at = new Date(toInstant(Date.UTC(+d[3], month, +d[2], hour, +t[2]), VLR_LISTED_TZ));
+  return `${at.getUTCFullYear()}-${pad(at.getUTCMonth() + 1)}-${pad(at.getUTCDate())} ${pad(at.getUTCHours())}:${pad(at.getUTCMinutes())}:00`;
+}
+
+/** A listed match: `timestamp` is vlrggapi's own (null once live or over), `listed` the start from the listed date and time. */
+export type ListedMatch = Match & { listed: string | null };
+
 /** GET /v2/events/matches: the event's matches, team names only. */
-export async function fetchEventMatches(apiUrl: string, eventId: number): Promise<Match[]> {
+export async function fetchEventMatches(apiUrl: string, eventId: number): Promise<ListedMatch[]> {
   const res = await fetch(`${base(apiUrl)}/v2/events/matches?event_id=${eventId}`, {
     signal: AbortSignal.timeout(20_000),
     cache: "no-store",
@@ -46,6 +73,7 @@ export async function fetchEventMatches(apiUrl: string, eventId: number): Promis
     team1: m.team1?.name || "TBD",
     team2: m.team2?.name || "TBD",
     status: m.status ?? "",
+    listed: listedTimestamp(m.date, m.time),
   }));
 }
 
@@ -79,12 +107,24 @@ export async function fetchDetails(apiUrl: string, matchId: string): Promise<Mat
 
 // ---- cache in SQLite -----------------------------------------------------------
 
-export function saveMatches(matches: Match[], db: Db = getDb()) {
+/**
+ * vlrggapi drops a match's unix_timestamp once it is live or over: the start
+ * cached while it was upcoming is kept (else its live block would vanish as it
+ * goes live), and the listed date and time fill in a match never seen before.
+ */
+export function saveMatches(matches: (Match & { listed?: string | null })[], db: Db = getDb()) {
   const listedAt = new Date().toISOString();
   db.transaction((tx) => {
     for (const m of matches) {
-      const row = { eventId: m.eventId, timestamp: m.timestamp, series: m.series, team1: m.team1, team2: m.team2, status: m.status, listedAt };
-      tx.insert(vlrMatch).values({ id: m.id, ...row }).onConflictDoUpdate({ target: vlrMatch.id, set: row }).run();
+      const row = { eventId: m.eventId, series: m.series, team1: m.team1, team2: m.team2, status: m.status, listedAt };
+      const listed = m.listed ?? null;
+      tx.insert(vlrMatch)
+        .values({ id: m.id, ...row, timestamp: m.timestamp ?? listed })
+        .onConflictDoUpdate({
+          target: vlrMatch.id,
+          set: { ...row, timestamp: sql`coalesce(${m.timestamp}, ${vlrMatch.timestamp}, ${listed})` },
+        })
+        .run();
     }
   });
 }

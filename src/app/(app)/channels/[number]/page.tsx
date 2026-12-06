@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/dal";
 import {
+  addSharedPoolToChannel,
+  customisePool,
   deleteAnchoredShow,
   deleteChannel,
   deleteDaypart,
@@ -10,15 +12,18 @@ import {
   saveAnchoredShow,
   saveDaypart,
   savePool,
+  sharePool,
   updateChannel,
+  useSharedPool,
 } from "@/config/actions";
+import { channelUsage, isShared, knownLibraries, poolKeyOf, type ChannelPool } from "@/config/pools";
 import { ROLE_OPTIONS } from "@/config/labels";
 import {
-  POOL_KINDS,
-  POOL_ORDERS,
+  TEAMS_PLACEHOLDER,
   WEEKDAYS,
   type AnchoredShowConfig,
   type ChannelConfig,
+  type ConfigDoc,
   type DaypartConfig,
   type PoolConfig,
 } from "@/config/schema";
@@ -30,6 +35,7 @@ import {
   Code,
   DangerZone,
   Disclosure,
+  Facts,
   Field,
   Flash,
   Grid,
@@ -43,6 +49,8 @@ import {
   Submit,
 } from "../../../ui";
 import { feedEntries, relayState } from "../../feeds";
+import { PoolForm } from "../../pool-form";
+import { loadPoolStatus, PoolStatusBadge, type ChannelPoolStatus } from "../../pool-status";
 
 export default function ChannelPage(props: PageProps<"/channels/[number]">) {
   return (
@@ -63,14 +71,13 @@ async function Body({ params, searchParams }: PageProps<"/channels/[number]">) {
   const ch = doc.channels.find((c) => c.number === number);
   if (!ch) notFound();
   const feeds = feedEntries(doc);
-  const poolKeys = ch.pools.map((p) => p.key);
+  const poolKeys = ch.pools.map(poolKeyOf);
+  /** Shared pools this channel doesn't list yet: picking one adds it. */
+  const otherShared = doc.pools.map((p) => p.key).filter((k) => !poolKeys.includes(k));
+  const pickable = [...poolKeys, ...otherShared.map((k) => ({ value: k, label: `${k} (shared, adds it)` }))];
   /** What a daypart or an anchored show can air: a pool, or a show (Shows page). */
-  const airable = [...poolKeys, ...doc.shows.map((s) => ({ value: s.key, label: `${s.title} (show)` }))];
-  const filler = doc.settings.fillerQuery;
-  const usedBy = (key: string) => [
-    ...ch.dayparts.filter((d) => d.pool === key || d.fallback === key).map((d) => d.label),
-    ...ch.anchoredShows.filter((a) => a.pool === key).map((a) => `${a.time} show (${showDays(a)})`),
-  ];
+  const airable = [...pickable, ...doc.shows.map((s) => ({ value: s.key, label: `${s.title} (show)` }))];
+  const status = loadPoolStatus().get(ch.number);
 
   return (
     <Page
@@ -135,12 +142,12 @@ async function Body({ params, searchParams }: PageProps<"/channels/[number]">) {
                 }
                 meta={`${d.pool}, falls back to ${d.fallback}`}
               >
-                <DaypartForm channel={ch.number} pools={poolKeys} airable={airable} daypart={d} index={i} />
+                <DaypartForm channel={ch.number} pools={pickable} airable={airable} daypart={d} index={i} />
                 <DeleteRow action={deleteDaypart} channel={ch.number} index={i} label="Delete daypart" />
               </Disclosure>
             ))}
             <Disclosure title="Add a daypart">
-              <DaypartForm channel={ch.number} pools={poolKeys} airable={airable} />
+              <DaypartForm channel={ch.number} pools={pickable} airable={airable} />
             </Disclosure>
           </List>
         </div>
@@ -171,48 +178,37 @@ async function Body({ params, searchParams }: PageProps<"/channels/[number]">) {
         </List>
       </Section>
 
-      <Section title="Content pools" intro="ErsatzTV searches or collections, by name, that the day grid and shows draw from.">
+      <Section
+        id="pools"
+        title="Content pools"
+        intro={
+          <>
+            What this channel declares to ErsatzTV, in this order (it seeds each shuffle with the position, so new pools go
+            last). Shared pools are edited on the <Link href="/pools" className="underline">Pools</Link> page; a
+            channel-only pool, or this channel&apos;s own version of a shared one, is edited here.
+          </>
+        }
+      >
         <List>
-          {ch.pools.map((p) => {
-            const users = usedBy(p.key);
-            return (
-              <Disclosure
-                key={p.key}
-                title={<span className="font-mono text-sm">{p.key}</span>}
-                meta={<span className="font-mono text-xs">{p.query}</span>}
-                badges={
-                  <>
-                    <Badge>{p.order}</Badge>
-                    {p.kind === "collection" && <Badge tone="info">collection</Badge>}
-                    {p.key === FILLER && filler ? (
-                      <Badge tone="info">replaced by Settings</Badge>
-                    ) : (
-                      users.length === 0 && p.key !== FILLER && <Badge tone="warn">unused</Badge>
-                    )}
-                  </>
-                }
-              >
-                {p.key === FILLER && filler && (
-                  <Notice tone="ok">
-                    Settings → Filler is set, so this channel closes its gaps with <Code>{filler}</Code> instead of this
-                    query.
-                  </Notice>
-                )}
-                {p.key === FILLER && !filler && (
-                  <p className="mb-3 text-xs text-zinc-500">Short clips that close gaps between programmes exactly.</p>
-                )}
-                <PoolForm channel={ch.number} pool={p} />
-                {users.length > 0 && <p className="mt-3 text-xs text-zinc-500">Used by {users.join(", ")}.</p>}
-                <form action={deletePool} className="mt-3">
-                  <Hidden name="channel" value={ch.number} />
-                  <Hidden name="original" value={p.key} />
-                  <Submit tone="danger">Delete pool</Submit>
-                </form>
-              </Disclosure>
-            );
-          })}
-          <Disclosure title="Add a pool">
-            <PoolForm channel={ch.number} />
+          {ch.pools.map((entry) => (
+            <ChannelPoolRow key={poolKeyOf(entry)} doc={doc} ch={ch} entry={entry} status={status?.get(poolKeyOf(entry))} />
+          ))}
+          {otherShared.length > 0 && (
+            <form action={addSharedPoolToChannel} className="flex flex-wrap items-end gap-3 px-4 py-3">
+              <Hidden name="channel" value={ch.number} />
+              <div className="min-w-48">
+                <Select label="Add a shared pool" name="key" options={otherShared} />
+              </div>
+              <Submit tone="quiet">Add</Submit>
+            </form>
+          )}
+          <Disclosure title="Add a channel-only pool">
+            <PoolForm
+              action={savePool}
+              hidden={{ channel: ch.number, original: "" }}
+              libraries={knownLibraries(doc)}
+              submitLabel="Add pool"
+            />
           </Disclosure>
         </List>
       </Section>
@@ -326,27 +322,102 @@ function DeleteRow({
   );
 }
 
-function PoolForm({ channel, pool }: { channel: string; pool?: PoolConfig }) {
+const ORDER_LABEL: Record<PoolConfig["order"], string> = { shuffle: "shuffle", chronological: "oldest first" };
+
+/** One pool in the channel's list: shared (read here, edited on Pools) or the channel's own. */
+function ChannelPoolRow({
+  doc,
+  ch,
+  entry,
+  status,
+}: {
+  doc: ConfigDoc;
+  ch: ChannelConfig;
+  entry: ChannelPool;
+  status?: ChannelPoolStatus;
+}) {
+  const key = poolKeyOf(entry);
+  const shared = isShared(entry);
+  const pool = shared ? doc.pools.find((p) => p.key === key) : entry;
+  const sharedExists = doc.pools.some((p) => p.key === key);
+  const users = channelUsage(doc, ch, key);
+  const filler = doc.settings.fillerQuery;
+  const fillerReplaced = key === FILLER && !!filler;
+  const hidden = (k: string) => (
+    <>
+      <Hidden name="channel" value={ch.number} />
+      <Hidden name={k} value={key} />
+    </>
+  );
+  if (!pool) return null; // a shared pool that no longer exists: validation keeps this from being saved
+
   return (
-    <form action={savePool} className="flex flex-col gap-3">
-      <Hidden name="channel" value={channel} />
-      <Hidden name="original" value={pool?.key ?? ""} />
-      <Grid cols={3}>
-        <Field label="Key" name="key" defaultValue={pool?.key} mono placeholder="SHOWS" />
-        <Select label="Kind" name="kind" options={POOL_KINDS} defaultValue={pool?.kind ?? "search"} />
-        <Select label="Order" name="order" options={POOL_ORDERS} defaultValue={pool?.order ?? "shuffle"} />
-      </Grid>
-      <Field
-        label="Search query or collection name"
-        name="query"
-        defaultValue={pool?.query}
-        mono
-        placeholder='library_name:"VCT Highlights" AND released_inthelast:"2 days"'
-      />
-      <div>
-        <Submit tone={pool ? "quiet" : "primary"}>{pool ? "Save pool" : "Add pool"}</Submit>
+    <Disclosure
+      title={<span className="font-mono text-sm">{key}</span>}
+      meta={pool.note || <span className="font-mono text-xs">{pool.query}</span>}
+      badges={
+        <>
+          {shared ? <Badge>shared</Badge> : sharedExists ? <Badge tone="info">own version</Badge> : <Badge tone="info">channel only</Badge>}
+          <Badge>{ORDER_LABEL[pool.order]}</Badge>
+          {pool.kind === "collection" && <Badge tone="info">collection</Badge>}
+          {pool.query.includes(TEAMS_PLACEHOLDER) && <Badge tone="info">{"{teams}"}: shows only</Badge>}
+          {fillerReplaced ? (
+            <Badge tone="info">replaced by Settings</Badge>
+          ) : (
+            users.length === 0 && key !== FILLER && <Badge tone="warn">unused</Badge>
+          )}
+          <PoolStatusBadge status={status} />
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {fillerReplaced && (
+          <Notice tone="ok">
+            Settings → Filler is set, so this channel closes its gaps with <Code>{filler}</Code> instead of this query.
+          </Notice>
+        )}
+        {key === FILLER && !filler && <p className="text-xs text-zinc-500">Short clips that close gaps between programmes exactly.</p>}
+        <p className="text-sm text-zinc-500">{users.length ? `Used by ${users.join(", ")}.` : "Nothing on this channel airs it."}</p>
+
+        {shared ? (
+          <>
+            <Facts items={[["Plays", <Code key="q">{pool.query}</Code>]]} />
+            <div className="flex flex-wrap items-center gap-3">
+              <Link href="/pools" className="text-sm font-medium underline">
+                Edit on the Pools page
+              </Link>
+              <form action={customisePool}>
+                {hidden("key")}
+                <Submit tone="quiet">Use a different version on this channel</Submit>
+              </form>
+            </div>
+          </>
+        ) : (
+          <>
+            <PoolForm
+              action={savePool}
+              pool={pool}
+              hidden={{ channel: ch.number, original: key }}
+              libraries={knownLibraries(doc)}
+              submitLabel="Save pool"
+            />
+            <form action={sharedExists ? useSharedPool : sharePool} className="flex flex-wrap items-center gap-3">
+              {hidden("key")}
+              <Submit tone="quiet">{sharedExists ? "Go back to the shared version" : "Share with other channels"}</Submit>
+              <span className="text-xs text-zinc-500">
+                {sharedExists
+                  ? "Drops this channel's version; it keeps its place in the list."
+                  : "Moves it to the Pools page so any channel can pick it."}
+              </span>
+            </form>
+          </>
+        )}
+        <form action={deletePool}>
+          {hidden("original")}
+          <Submit tone="danger">Remove from this channel</Submit>
+        </form>
       </div>
-    </form>
+    </Disclosure>
   );
 }
 
@@ -358,7 +429,7 @@ function DaypartForm({
   airable,
 }: {
   channel: string;
-  pools: string[];
+  pools: (string | { value: string; label: string })[];
   airable: (string | { value: string; label: string })[];
   daypart?: DaypartConfig;
   index?: number;

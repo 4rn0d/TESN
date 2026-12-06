@@ -1,4 +1,5 @@
 import type { ConfigDoc } from "@/config/schema";
+import { resolveChannel } from "@/config/pool-refs";
 import type { ResolvedEvent } from "@/events/classify";
 import { buildBlocks } from "./blocks";
 import { buildChannel, type ChannelPlan, type SimModel } from "./build";
@@ -19,7 +20,7 @@ export type NetworkPlan = {
 };
 
 export type PlanInput = {
-  doc: Pick<ConfigDoc, "settings" | "timing" | "channels"> & Partial<Pick<ConfigDoc, "shows" | "liveShows" | "graphics">>;
+  doc: Pick<ConfigDoc, "settings" | "timing" | "channels"> & Partial<Pick<ConfigDoc, "shows" | "liveShows" | "graphics" | "pools">>;
   events: ResolvedEvent[];
   matches: Match[];
   details: Map<string, MatchDetails>;
@@ -47,7 +48,8 @@ export function planNetwork({ doc, events, matches, details, now, days = 3, to: 
   });
   const byDay = dayInfo(dayMatches, blocks.map((b) => dayKey(b.start)));
   const shows = { shows: doc.shows ?? DEFAULT_SHOWS, liveShows: doc.liveShows ?? DEFAULT_LIVE_SHOWS, graphics: doc.graphics ?? [], days: byDay };
-  const channels = doc.channels.map((channel) =>
+  // shared pools resolved: the planner sees each channel's pools as ErsatzTV declares them
+  const channels = doc.channels.map((ch) => resolveChannel(ch, doc.pools ?? [])).map((channel) =>
     buildChannel({ channel, blocks, vctKeys, recapMinutes: doc.timing.recapMinutes, now: from, finish: to, sim, shows }),
   );
   return { tz, from, to, blocks, channels, days: byDay };

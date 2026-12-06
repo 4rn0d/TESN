@@ -27,15 +27,40 @@ admin account. To start from the VCT setup, import `config/sample.yaml` under
 
 Everything the old scripts kept as constants lives in SQLite and is edited in
 the UI: services and timing (**Settings**), classification rules (**Rules**),
-regions and their official broadcasts (**Broadcasts**, one page per broadcast), channels with
-their content pools, day grid and anchored shows (**Channels**), and on-screen
-graphics presets (**Graphics**).
+regions and their official broadcasts (**Broadcasts**, one page per broadcast), content
+pools (**Pools**), channels with their day grid and anchored shows (**Channels**), and
+on-screen graphics presets (**Graphics**).
 
 Every change validates the whole config (unknown pools, overlapping dayparts,
 duplicate live keys, carrying a broadcast that has no relay search yet,
 invalid regexes, `https://` Dispatcharr…) and is refused as a whole if anything is
 wrong. The shape is defined once, in `src/config/schema.ts`; defaults in
 `src/config/defaults.ts`.
+
+### Pools
+
+A **pool** is an ErsatzTV search or collection a channel draws programmes from: a key, a
+kind, the query (or collection name), an order (shuffle or oldest first) and a note.
+
+- **Shared pools** (the **Pools** page; `pools` in the config) are defined once. A channel
+  lists the pools it declares to ErsatzTV in `channels[].pools`: a shared pool by key, or a
+  full pool of its own (a channel-only pool, or its own version of a shared one, e.g. a
+  `SHOWS` without Plat Chat). The list is ErsatzTV's declaration order, which seeds each
+  pool's shuffle, so new entries go last and swapping a version keeps its place.
+- **Picked, then added:** picking a shared pool in a channel's day grid or anchored show,
+  or placing a show that draws from one, adds it to that channel's list on save
+  (`ensureChannelPools`, `src/config/pools.ts`). Removing or deleting a pool that still
+  airs somewhere is refused, with what uses it.
+- **Older configs** (every channel spelling out its pools): a pool defined the same way on
+  every channel that has it becomes shared on import or on the first load; one defined
+  differently stays each channel's own. What ErsatzTV declares doesn't change.
+- **Query builder:** libraries, title, "released in the last…" and any other clause, with
+  the query itself always visible, editable, and checked as you type (`src/config/query.ts`:
+  unclosed quotes or parentheses, lower-case operators, misspelt fields, bad lengths).
+  ErsatzTV's API can't run a search outside a playout build, so there is no live preview.
+- **Status:** at each build the renderer peeks every declared pool and sends what it found
+  with its plan request (`pools=KEY:ok,KEY:empty,KEY:failed`); the Pools and Channels pages
+  show it per channel.
 
 ### Events are discovered, not entered
 
@@ -171,7 +196,8 @@ ErsatzTV keeps playing; it just asks the app what to play. Everything is on the
   schedule of each channel, through a two-line wrapper `tesn_render_<number>.py`
   (both downloadable from the ErsatzTV page). It fetches
   `GET /api/etv/<number>/content` (pools to declare, relays included, and the day grid)
-  and `GET /api/etv/<number>/plan?from=&to=` (the build window, ISO with offset), then
+  and `GET /api/etv/<number>/plan?from=&to=&pools=` (the build window, ISO with offset, and
+  what each declared pool had: see Pools → Status), then
   replays the steps: `pad_until_exact`, `add_count`, EPG groups. No planning and no
   vlrggapi call in the 30 s build. App unreachable: the last plan saved in
   `/config/tesn/plan_<number>.json`, else the day grid. App URL and token in

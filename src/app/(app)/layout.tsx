@@ -1,4 +1,6 @@
+import Image from "next/image";
 import { Suspense } from "react";
+import logo from "../tesn-logo.png";
 import { logout } from "@/auth/actions";
 import { NavLink } from "./nav-link";
 
@@ -11,6 +13,7 @@ const NAV: { group?: string; links: { href: string; label: string }[] }[] = [
       { href: "/events", label: "Events" },
       { href: "/regions", label: "Broadcasts" },
       { href: "/channels", label: "Channels" },
+      { href: "/pools", label: "Pools" },
       { href: "/shows", label: "Shows" },
       { href: "/graphics", label: "Graphics" },
     ],
@@ -32,12 +35,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-full flex-1 flex-col font-sans md:flex-row">
       <aside className="flex shrink-0 flex-col gap-1 border-b border-zinc-200 p-4 md:sticky md:top-0 md:h-screen md:w-56 md:overflow-y-auto md:border-b-0 md:border-r dark:border-zinc-800">
-        <p className="mb-3 flex items-baseline gap-2 px-3 text-sm font-semibold tracking-tight">
-          TESN Control
-          <span className="font-mono text-xs font-normal text-zinc-400" title="Version">
+        <div className="mb-3 flex items-end gap-2 px-3">
+          <Image src={logo} alt="TESN" className="h-6 w-auto" loading="eager" />
+          <span className="text-sm font-semibold leading-none tracking-tight">Control</span>
+          <span className="font-mono text-xs leading-none text-zinc-400" title="Version">
             v{process.env.TESN_VERSION}
           </span>
-        </p>
+        </div>
         <nav className="flex flex-wrap gap-x-1 gap-y-4 md:flex-col">
           {NAV.map((g, i) => (
             <div key={i} className="flex flex-wrap gap-1 md:flex-col">

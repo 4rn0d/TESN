@@ -16,8 +16,10 @@ import {
   type ConfigDoc,
   type EventOverride,
   type FeedConfig,
+  type PoolConfig,
   type ShowConfig,
 } from "./schema";
+import { channelUsage, isShared, poolKeyOf, showsUsing } from "./pools";
 import { loadConfig, saveConfig, updateConfig, type SaveResult } from "./store";
 import { isSafeTitle, relayUrl, remoteStreamUrl, remoteStreamYaml, searchedTitle } from "@/relay/remote-stream";
 import { appBaseUrl } from "@/runtime/app-url";
@@ -519,7 +521,7 @@ export async function addChannel(f: FormData) {
       anchoredShows: [],
     });
   });
-  done(result.ok ? `/channels/${number}` : "/channels", result, "Channel added. Add its pools, then its dayparts.");
+  done(result.ok ? `/channels/${number}` : "/channels", result, "Channel added. Set up its day grid: shared pools are added as you pick them.");
 }
 
 export async function updateChannel(f: FormData) {
@@ -555,38 +557,156 @@ function onChannel(f: FormData, change: (c: ChannelConfig, doc: ConfigDoc) => vo
   }, saved);
 }
 
-// pools
+// ---- pools ------------------------------------------------------------------------
+// Shared pools live in doc.pools (Pools page); a channel lists them by key, or
+// has its own pool. Order in a channel's list is ErsatzTV's declaration order:
+// new entries go at the end, and swaps keep their place.
+
+const poolFields = (f: FormData): PoolConfig => ({
+  key: str(f, "key"),
+  kind: str(f, "kind") as PoolConfig["kind"],
+  query: str(f, "query"),
+  order: str(f, "order") as PoolConfig["order"],
+  note: str(f, "note"),
+});
+
+/** A pool key renamed in what a channel airs (its dayparts and anchored shows). */
+function renameInChannel(c: ChannelConfig, from: string, to: string) {
+  for (const d of c.dayparts) {
+    if (d.pool === from) d.pool = to;
+    if (d.fallback === from) d.fallback = to;
+  }
+  for (const a of c.anchoredShows) if (a.pool === from) a.pool = to;
+}
+
+/** A pool key renamed in every show (rundown, fallbacks, bumper). */
+function renameInShows(doc: ConfigDoc, from: string, to: string) {
+  for (const s of doc.shows) {
+    for (const seg of s.rundown) {
+      if (seg.pool === from) seg.pool = to;
+      if (seg.fallback === from) seg.fallback = to;
+    }
+    if (s.bumperPool === from) s.bumperPool = to;
+  }
+}
+
+/** What stops a pool key from going away: where it airs. */
+function poolInUse(doc: ConfigDoc, key: string, channels: ChannelConfig[]): string | null {
+  const uses = [
+    ...channels.flatMap((c) => channelUsage(doc, c, key).map((u) => `${c.number} ${u}`)),
+    ...showsUsing(doc, key).map((s) => `show ${s.title}`),
+  ];
+  return uses.length ? `${key} is still used by ${uses.join(", ")}: change those first` : null;
+}
+
+export async function saveSharedPool(f: FormData) {
+  const original = str(f, "original");
+  const pool = poolFields(f);
+  await edit("/pools", (doc) => {
+    if (!original) {
+      if (doc.pools.some((p) => p.key === pool.key)) return `There's already a shared pool ${pool.key}`;
+      doc.pools.push(pool);
+      return;
+    }
+    const i = doc.pools.findIndex((p) => p.key === original);
+    if (i < 0) return `Shared pool ${original} no longer exists`;
+    doc.pools[i] = pool;
+    if (pool.key === original) return;
+    const own = doc.channels.filter((c) => c.pools.some((p) => !isShared(p) && (p.key === original || p.key === pool.key)));
+    if (own.length)
+      return `Channel ${own.map((c) => c.number).join(", ")} has its own pool named ${original} or ${pool.key}: rename that one first`;
+    for (const c of doc.channels) {
+      const j = c.pools.indexOf(original);
+      if (j < 0) continue;
+      c.pools[j] = pool.key;
+      renameInChannel(c, original, pool.key);
+    }
+    renameInShows(doc, original, pool.key);
+  }, original ? `Pool ${pool.key} saved.` : `Pool ${pool.key} added. Pick it in a channel's day grid or a show.`);
+}
+
+export async function deleteSharedPool(f: FormData) {
+  const key = str(f, "original");
+  await edit("/pools", (doc) => {
+    const listing = doc.channels.filter((c) => c.pools.includes(key));
+    const busy = poolInUse(doc, key, listing);
+    if (busy) return busy;
+    for (const c of listing) c.pools = c.pools.filter((p) => p !== key);
+    doc.pools = doc.pools.filter((p) => p.key !== key);
+  }, `Pool ${key} deleted.`);
+}
+
+/** A channel's own pool: add or edit (Channels page). */
 export async function savePool(f: FormData) {
   const original = str(f, "original");
+  const pool = poolFields(f);
   await onChannel(f, (c) => {
-    const pool = {
-      key: str(f, "key"),
-      kind: str(f, "kind") as "search" | "collection",
-      query: str(f, "query"),
-      order: str(f, "order") as "shuffle" | "chronological",
-    };
     if (!original) {
+      if (c.pools.some((p) => poolKeyOf(p) === pool.key))
+        return `Channel ${c.number} already has a pool ${pool.key}`;
       c.pools.push(pool);
       return;
     }
-    const i = c.pools.findIndex((p) => p.key === original);
+    const i = c.pools.findIndex((p) => !isShared(p) && p.key === original);
     if (i < 0) return `Pool ${original} no longer exists`;
     c.pools[i] = pool;
-    if (pool.key !== original) {
-      for (const d of c.dayparts) {
-        if (d.pool === original) d.pool = pool.key;
-        if (d.fallback === original) d.fallback = pool.key;
-      }
-      for (const a of c.anchoredShows) if (a.pool === original) a.pool = pool.key;
-    }
+    if (pool.key !== original) renameInChannel(c, original, pool.key);
   });
 }
 
+/** Take a pool (shared or own) off a channel. */
 export async function deletePool(f: FormData) {
   const key = str(f, "original");
-  await onChannel(f, (c) => {
-    c.pools = c.pools.filter((p) => p.key !== key);
-  }, `Pool ${key} deleted.`);
+  await onChannel(f, (c, doc) => {
+    const busy = poolInUse(doc, key, [c]);
+    if (busy) return busy;
+    c.pools = c.pools.filter((p) => poolKeyOf(p) !== key);
+  }, `Pool ${key} removed from the channel.`);
+}
+
+export async function addSharedPoolToChannel(f: FormData) {
+  const key = str(f, "key");
+  await onChannel(f, (c, doc) => {
+    if (!doc.pools.some((p) => p.key === key)) return `Shared pool ${key} no longer exists`;
+    if (c.pools.some((p) => poolKeyOf(p) === key)) return `Channel ${c.number} already has a pool ${key}`;
+    c.pools.push(key);
+  }, `Pool ${key} added to the channel.`);
+}
+
+/** A shared pool becomes this channel's own copy, to change for this channel only. Keeps its place. */
+export async function customisePool(f: FormData) {
+  const key = str(f, "key");
+  await onChannel(f, (c, doc) => {
+    const shared = doc.pools.find((p) => p.key === key);
+    const i = c.pools.indexOf(key);
+    if (!shared || i < 0) return `Channel ${c.number} doesn't use shared pool ${key}`;
+    c.pools[i] = { ...shared };
+  }, `This channel now has its own copy of ${key}: edit it below.`);
+}
+
+/** The channel's own pool gives way to the shared pool of the same key. Keeps its place. */
+export async function useSharedPool(f: FormData) {
+  const key = str(f, "key");
+  await onChannel(f, (c, doc) => {
+    const i = c.pools.findIndex((p) => !isShared(p) && p.key === key);
+    if (i < 0 || !doc.pools.some((p) => p.key === key)) return `No shared pool ${key} to switch to`;
+    c.pools[i] = key;
+  }, `Channel uses the shared ${key} again.`);
+}
+
+/** The channel's own pool becomes shared; other channels with the very same pool list it by key too. */
+export async function sharePool(f: FormData) {
+  const key = str(f, "key");
+  await onChannel(f, (c, doc) => {
+    const own = c.pools.find((p): p is PoolConfig => !isShared(p) && p.key === key);
+    if (!own) return `Channel ${c.number} has no own pool ${key}`;
+    if (doc.pools.some((p) => p.key === key)) return `There's already a shared pool ${key}`;
+    doc.pools.push({ ...own });
+    for (const ch of doc.channels)
+      ch.pools = ch.pools.map((p) =>
+        !isShared(p) && p.key === key && p.kind === own.kind && p.query === own.query && p.order === own.order ? key : p,
+      );
+  }, `${key} is now a shared pool.`);
 }
 
 // dayparts (kept sorted by start hour)

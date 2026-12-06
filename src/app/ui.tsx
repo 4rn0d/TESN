@@ -1,4 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
+import logo from "./tesn-logo.png";
 import type { ReactNode } from "react";
 
 // ---- auth pages -------------------------------------------------------------
@@ -7,7 +9,10 @@ export function Card({ title, children }: { title: string; children: ReactNode }
   return (
     <main className="flex flex-1 items-center justify-center px-6 py-16 font-sans">
       <div className="w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
-        <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">TESN Control</p>
+        <div className="flex items-end gap-2">
+          <Image src={logo} alt="TESN" className="h-7 w-auto" loading="eager" />
+          <span className="text-xs font-medium uppercase leading-none tracking-wider text-zinc-500">Control</span>
+        </div>
         <h1 className="mb-5 mt-1 text-xl font-semibold tracking-tight">{title}</h1>
         {children}
       </div>
