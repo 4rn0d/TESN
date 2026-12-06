@@ -3,6 +3,8 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* Native controls (select popups, date pickers, scrollbars) follow the theme. */
+  color-scheme: light dark;
 }
 
 @theme inline {
@@ -23,4 +25,11 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* Selects use a transparent background, so give the option list explicit colours. */
+option,
+optgroup {
+  background-color: var(--background);
+  color: var(--foreground);
 }
