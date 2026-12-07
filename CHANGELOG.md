@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.4.0](https://github.com/4rn0d/TESN/compare/v0.3.0...v0.4.0) (2026-12-07)
+
+
+### Features
+
+* add dev tag pipeline ([0b0a4f0](https://github.com/4rn0d/TESN/commit/0b0a4f060f17295de60e5b6d80e6a5105a0ec69b))
+* added custom programmable shows ([9871f2a](https://github.com/4rn0d/TESN/commit/9871f2afd84a4c9fd36e9bc14f94e7d0418bbec9))
+* modify show rendering on guide ([ba51e6d](https://github.com/4rn0d/TESN/commit/ba51e6de383dcd1db443bd7eedfb874181fe6821))
+* separate pools from channels, allows shared pools of content ([e4df364](https://github.com/4rn0d/TESN/commit/e4df364f742e1a1a03f6b144e67d16847dd9d011))
+
+
+### Bug Fixes
+
+* ads shows as show content ([39e6adc](https://github.com/4rn0d/TESN/commit/39e6adc572042a6a57e1364b3b87c73c59939d1a))
+* anchored shows now have specific days ([daebeb8](https://github.com/4rn0d/TESN/commit/daebeb859b70c61e1db35787aa9a59dc0bf2f074))
+* ui showed dropdown item white on white ([f187de4](https://github.com/4rn0d/TESN/commit/f187de4b1c560087295d57513055121e1f657d94))
+* upper-finals are now by default bo3 ([283c9d6](https://github.com/4rn0d/TESN/commit/283c9d69db79dc77b3698f74f6c458ee62b0ad31))
+
 ## [0.3.0](https://github.com/4rn0d/TESN/compare/v0.2.0...v0.3.0) (2026-12-04)
 
 
