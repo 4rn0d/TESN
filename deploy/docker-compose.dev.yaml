@@ -1,0 +1,26 @@
+# Komodo stack "tesn-dev" on Odin: a test instance next to the real one, running
+# the `dev` image (a push to the `dev` branch, or Actions → Build → Run workflow
+# on any branch). Its own port and data, and it never resets ErsatzTV playouts,
+# so trying a build here can't disturb the channels the real instance plans.
+#
+# Starting point: copy the real stack's data once (stop tesn first, or copy
+# while it is idle), e.g.  cp -a /etc/komodo/stacks/tesn/data/. ./data/
+# The copy keeps the real instance's ErsatzTV key if it was entered under
+# Settings: TESN_ERSATZTV_RESETS=off below is what keeps the test instance away.
+services:
+  tesn-dev:
+    image: ghcr.io/4rn0d/tesn:dev
+    container_name: tesn-dev
+    restart: unless-stopped
+    environment:
+      TZ: America/Toronto
+      TESN_ADMIN_USERNAME: ${TESN_ADMIN_USERNAME:-}
+      TESN_ADMIN_PASSWORD: ${TESN_ADMIN_PASSWORD:-}
+      # never reset the real channels' playouts from a test build
+      TESN_ERSATZTV_RESETS: "off"
+    ports:
+      # Host port: confirm free with `sudo ss -tlnp` on Odin.
+      - "${TESN_DEV_PORT:-8412}:3000"
+    volumes:
+      - ./data:/data
+    # No remote_streams mount: "Write remote stream" stays with the real instance.

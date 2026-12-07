@@ -15,7 +15,9 @@ export async function resetPlayout(number: string, reason: string, db: Db = getD
   const { key } = ersatztvApiKey(db);
   let result: string;
   let ok = false;
-  if (!key) result = `no ErsatzTV API key (Settings, or ${API_KEY_ENV} in the compose file)`;
+  // a test instance (deploy/docker-compose.dev.yaml) must never touch the real channels
+  if (process.env.TESN_ERSATZTV_RESETS === "off") result = "skipped: resets are off on this instance (TESN_ERSATZTV_RESETS=off)";
+  else if (!key) result = `no ErsatzTV API key (Settings, or ${API_KEY_ENV} in the compose file)`;
   else {
     try {
       const res = await fetch(`${settings.ersatztvUrl.replace(/\/$/, "")}/api/channels/${encodeURIComponent(number)}/playout/reset`, {

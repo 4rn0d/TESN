@@ -9,6 +9,7 @@ export async function GET() {
     {
       app: "tesn-control",
       version: process.env.TESN_VERSION,
+      channel: process.env.TESN_CHANNEL,
       db: db.ok ? { ok: true, migrations: db.migrations } : { ok: false },
     },
     { status: db.ok ? 200 : 503 },

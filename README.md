@@ -314,10 +314,21 @@ and GitHub waits for a maintainer to approve its checks on every update.
 ## Deploy
 
 1. Images in `ghcr.io/4rn0d/tesn`: `latest` / `X.Y.Z` / `X.Y` = releases,
-   `main` + `sha-<short>` = every merge to `main`.
+   `main` + `sha-<short>` = every merge to `main`, `dev` + `dev-<short>` = a push to
+   the `dev` branch or **Actions → Build → Run workflow** on any branch.
 2. Komodo stack `tesn` on Odin uses `docker-compose.yaml`; the
    definition is kept in `4rn0d/HomeLab`. Data lives in `./data` of the stack.
 3. Remote access only through NetBird / netbird-traefik. Never public.
+4. **Test before releasing:** the `tesn-dev` stack (`deploy/docker-compose.dev.yaml`,
+   `deploy/komodo/tesn-dev.toml`) runs the `dev` image next to the real one, on its own
+   port (8412) and data, with `TESN_ERSATZTV_RESETS=off` so it never resets a playout.
+   Build a branch as `dev`, redeploy `tesn-dev`, try it, then merge.
+
+The version tells builds apart (`next.config.ts`): `0.3.0` is a release;
+`0.3.0-dev.7+e4df364` a `dev` build 7 commits after v0.3.0 at commit `e4df364`
+(`-main.7`, `-pr.7`, `-local.7` likewise). The sidebar shows a DEV / MAIN / LOCAL badge
+on anything but a release; hover it for the branch and build time. `/api/health`
+reports `version` and `channel`.
 
 | Env | Default | |
 |---|---|---|
@@ -328,5 +339,6 @@ and GitHub waits for a maintainer to approve its checks on every update.
 | `PORT` | `3000` | container port |
 | `TESN_ERSATZTV_API_KEY` | unset | ErsatzTV API key for playout resets (or enter it under Settings) |
 | `TESN_WORKER` | on | `off` stops the background jobs (a second instance on the same DB) |
+| `TESN_ERSATZTV_RESETS` | (on) | `off`: never reset ErsatzTV playouts (test instances) |
 | `TESN_STREAMLINK` | `streamlink` | streamlink binary for the live-end watch (installed in the image) |
 | `PUID` / `PGID` | `1000` / `1000` | user the app runs as; the entrypoint gives it `/data` on start, then drops root |

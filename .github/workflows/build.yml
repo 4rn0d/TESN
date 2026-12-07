@@ -2,11 +2,14 @@ name: Build
 
 # PRs: checks + image build, nothing pushed.
 # main: image tagged `main` and `sha-<short>`.
+# dev (a push to the `dev` branch, or "Run workflow" on any branch): `dev` and
+#   `dev-<short>`, to try on the test stack before it reaches a release.
 # Release (called by release-please.yml): `X.Y.Z`, `X.Y` and `latest`.
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, dev]
+  workflow_dispatch: # Actions → Build → Run workflow: pick the branch to build as `dev`
   workflow_call:
     inputs:
       version:
@@ -23,8 +26,24 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RELEASE: ${{ inputs.version }}
+      # what the build is: release, main, dev or pr (shown in the app next to the version)
+      CHANNEL: >-
+        ${{ inputs.version != '' && 'release'
+        || github.event_name == 'pull_request' && 'pr'
+        || (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/dev') && 'dev'
+        || 'main' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags and history: "7 commits after v0.3.0"
+
+      # v0.3.0-7-ge4df364: the last release, commits since, commit. A release build uses its version.
+      - id: version
+        run: |
+          if [ -n "$RELEASE" ]; then echo "value=$RELEASE" >> "$GITHUB_OUTPUT"
+          else echo "value=$(git describe --tags --match 'v[0-9]*' --long --abbrev=7 2>/dev/null || git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+          echo "built=$(date -u +%Y-%m-%dT%H:%MZ)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v7
         with:
@@ -47,8 +66,10 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           flavor: latest=false
           tags: |
-            type=raw,value=main,enable=${{ env.RELEASE == '' && github.ref == 'refs/heads/main' }}
-            type=sha,format=short,enable=${{ env.RELEASE == '' }}
+            type=raw,value=main,enable=${{ env.CHANNEL == 'main' && github.ref == 'refs/heads/main' }}
+            type=sha,format=short,enable=${{ env.CHANNEL == 'main' }}
+            type=raw,value=dev,enable=${{ env.CHANNEL == 'dev' }}
+            type=sha,format=short,prefix=dev-,enable=${{ env.CHANNEL == 'dev' }}
             type=semver,pattern={{version}},value=${{ env.RELEASE }},enable=${{ env.RELEASE != '' }}
             type=semver,pattern={{major}}.{{minor}},value=${{ env.RELEASE }},enable=${{ env.RELEASE != '' }}
             type=raw,value=latest,enable=${{ env.RELEASE != '' }}
@@ -58,6 +79,10 @@ jobs:
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: TESN_VERSION=${{ env.RELEASE || github.sha }}
+          build-args: |
+            TESN_VERSION=${{ steps.version.outputs.value }}
+            TESN_CHANNEL=${{ env.CHANNEL }}
+            TESN_BRANCH=${{ github.head_ref || github.ref_name }}
+            TESN_BUILT_AT=${{ steps.version.outputs.built }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

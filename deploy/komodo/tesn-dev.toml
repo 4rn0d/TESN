@@ -1,0 +1,16 @@
+# Draft Komodo resource for 4rn0d/HomeLab resources/: the test instance
+# (deploy/docker-compose.dev.yaml as the stack's compose.yaml). Match the field
+# names to the existing stack files there before committing.
+[[stack]]
+name = "tesn-dev"
+[stack.config]
+server = "odin"
+run_directory = "/etc/komodo/stacks/tesn-dev"
+file_paths = ["compose.yaml"]
+environment = """
+TESN_DEV_PORT=8412
+TESN_ADMIN_USERNAME=arnaud
+TESN_ADMIN_PASSWORD=[[TESN_ADMIN_PASSWORD]]
+"""
+# Redeploy it after each `dev` build to pull the new image (or turn on Komodo's
+# "poll for updates" on this stack so it follows the `dev` tag by itself).

@@ -2,6 +2,7 @@ import Image from "next/image";
 import { Suspense } from "react";
 import logo from "../tesn-logo.png";
 import { logout } from "@/auth/actions";
+import { BuildBadge } from "../ui";
 import { NavLink } from "./nav-link";
 
 const NAV: { group?: string; links: { href: string; label: string }[] }[] = [
@@ -38,10 +39,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="mb-3 flex items-end gap-2 px-3">
           <Image src={logo} alt="TESN" className="h-6 w-auto" loading="eager" />
           <span className="text-sm font-semibold leading-none tracking-tight">Control</span>
-          <span className="font-mono text-xs leading-none text-zinc-400" title="Version">
-            v{process.env.TESN_VERSION}
-          </span>
+          <BuildBadge />
         </div>
+        <p className="-mt-2 mb-3 truncate px-3 font-mono text-[11px] text-zinc-400" title="Version">
+          v{process.env.TESN_VERSION}
+        </p>
         <nav className="flex flex-wrap gap-x-1 gap-y-4 md:flex-col">
           {NAV.map((g, i) => (
             <div key={i} className="flex flex-wrap gap-1 md:flex-col">

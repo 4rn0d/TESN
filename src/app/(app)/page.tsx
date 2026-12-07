@@ -130,6 +130,11 @@ async function Body() {
           <dd>{me.username}</dd>
           <dt className="text-zinc-500">Version</dt>
           <dd className="font-mono">{process.env.TESN_VERSION}</dd>
+          <dt className="text-zinc-500">Build</dt>
+          <dd>
+            {process.env.TESN_CHANNEL}
+            {process.env.TESN_BRANCH ? ` · ${process.env.TESN_BRANCH}` : ""} · built {process.env.TESN_BUILT_AT}
+          </dd>
           <dt className="text-zinc-500">Database</dt>
           <dd className="font-mono break-all">
             {db.ok ? `${db.path} · ${db.migrations} migration(s)` : `error: ${db.error}`}

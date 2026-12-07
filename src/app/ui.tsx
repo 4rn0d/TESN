@@ -27,6 +27,30 @@ export const PASSWORD_ERRORS: Record<string, string> = {
   current: "The current password is wrong.",
 };
 
+// ---- build ----------------------------------------------------------------------
+
+const CHANNEL_CLS: Record<string, string> = {
+  dev: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300",
+  main: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
+};
+
+/** What this build is (next.config.ts): nothing for a release, else DEV / MAIN / PR / LOCAL, so a test instance is obvious. */
+export function BuildBadge() {
+  const channel = process.env.TESN_CHANNEL ?? "local";
+  if (channel === "release") return null;
+  const branch = process.env.TESN_BRANCH;
+  return (
+    <span
+      title={`${channel} build${branch ? ` of ${branch}` : ""}, built ${process.env.TESN_BUILT_AT}`}
+      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wider ${
+        CHANNEL_CLS[channel] ?? "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+      }`}
+    >
+      {channel}
+    </span>
+  );
+}
+
 // ---- page structure ----------------------------------------------------------
 
 export function Page({
