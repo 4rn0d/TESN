@@ -3,6 +3,7 @@ import { requireUser } from "@/auth/dal";
 import { saveFiller, saveLiveWatch, saveSettings, saveTiming } from "@/config/actions";
 import { loadConfig } from "@/config/store";
 import { API_KEY_ENV, ersatztvApiKey } from "@/runtime/api-key";
+import { videoIndex } from "@/runtime/video-index";
 import { ApiKeyForm } from "./api-key-form";
 import { Badge, Code, Field, Flash, Grid, Loading, Notice, Page, Section, Submit, TextArea } from "../../ui";
 
@@ -23,6 +24,7 @@ async function Body({ searchParams }: Pick<PageProps<"/settings">, "searchParams
   const { saved, error } = await searchParams;
   const { settings: s, timing: t, liveWatch: w } = loadConfig();
   const apiKey = ersatztvApiKey().source;
+  const videos = s.videosDir ? await videoIndex(s.videosDir) : null;
   const bo = Object.entries(t.boMinutes)
     .sort(([a], [b]) => Number(a) - Number(b))
     .map(([k, v]) => `Bo${k} = ${v}`)
@@ -62,8 +64,42 @@ async function Body({ searchParams }: Pick<PageProps<"/settings">, "searchParams
             />
             <Field label="Time zone" name="timezone" defaultValue={s.timezone} mono hint="IANA name, e.g. America/Toronto" />
           </Grid>
+          <input type="hidden" name="videosDir" value={s.videosDir} />
           <div>
             <Submit>Save services</Submit>
+          </div>
+        </form>
+      </Section>
+
+      <Section
+        title="Downloaded videos as episodes"
+        intro="Videos saved with an .nfo file beside each one, such as a YouTube downloader's, air as one-off programmes. With their folder set, the guide shows each one as an episode: the channel (the .nfo's studio) as the show, the video's title as the episode, numbered by upload date among that channel's videos in the folder (the oldest is episode 1), with its date."
+        actions={videos ? (videos.error ? <Badge tone="warn">not found</Badge> : <Badge tone="ok">{videos.videos} videos</Badge>) : <Badge>off</Badge>}
+      >
+        <form action={saveSettings} className="flex flex-col gap-3">
+          {/* the rest of Services, so saving here keeps it */}
+          <input type="hidden" name="vlrApiUrl" value={s.vlrApiUrl} />
+          <input type="hidden" name="ersatztvUrl" value={s.ersatztvUrl} />
+          <input type="hidden" name="dispatcharrUrl" value={s.dispatcharrUrl} />
+          <input type="hidden" name="remoteStreamsDir" value={s.remoteStreamsDir} />
+          <input type="hidden" name="timezone" value={s.timezone} />
+          <Field
+            label="Videos folder"
+            name="videosDir"
+            defaultValue={s.videosDir}
+            required={false}
+            mono
+            placeholder="/videos"
+            hint="The downloads folder, mounted read-only into TESN Control (see the compose file). Empty: off. Read again every 10 minutes."
+          />
+          {videos?.error && <Notice tone="warn">{videos.error}</Notice>}
+          {videos && !videos.error && (
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              {videos.videos} videos from {videos.shows.length} channel(s){videos.shows.length ? `: ${videos.shows.map((x) => `${x.name} (${x.videos})`).join(", ")}` : ""}.
+            </p>
+          )}
+          <div>
+            <Submit>Save videos folder</Submit>
           </div>
         </form>
       </Section>

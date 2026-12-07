@@ -1,6 +1,8 @@
 import type { NetworkPlan } from "@/planner/plan";
-import { hhmm, MIN, toWall } from "@/planner/time";
+import { clock12, MIN, toWall } from "@/planner/time";
+import { gameLine, matchup } from "@/planner/describe";
 import type { Game, Placement } from "@/planner/types";
+import { EMPTY_INDEX, titleKey, type VideoIndex, type VideoInfo } from "./video-index";
 
 /**
  * EPG service (plan module 5, replaces the tesn-epg stack): ErsatzTV's XMLTV
@@ -47,15 +49,15 @@ export function channelIds(xml: string, numbers: string[]): Map<string, string> 
   return out;
 }
 
-const gameLine = (g: Game) => `${hhmm(g.start)} ${g.match.team1} vs ${g.match.team2} (Bo${g.bo}${g.match.series ? `, ${g.match.series}` : ""})`;
-
+/** Guide text of a live programme: one line per match (time, teams, best-of, stage). */
 export function liveDetails(p: Placement) {
   const b = p.block;
-  let desc = b.games.map(gameLine).join("\n");
-  if (b.also.length) desc += `\nAlso today (not broadcast here): ${b.also.map(gameLine).join(" · ")}`;
+  const line = (g: Game) => `${clock12(g.start)} ${gameLine(g)}`;
+  let desc = b.games.map(line).join("\n");
+  if (b.also.length) desc += `\nAlso today, not broadcast here:\n${b.also.map(line).join("\n")}`;
   return {
     title: p.title,
-    subtitle: b.games.map((g) => `${g.match.team1} vs ${g.match.team2}`).join(" · "),
+    subtitle: b.games.map(matchup).join(" · "),
     desc,
   };
 }
@@ -71,7 +73,7 @@ export function dropReplacementChars(xml: string): string {
   return xml.replace(TEXT_WITH_MARK, (_, text: string) => `>${text.replace(MARKS, " ").replace(/ {2,}/g, " ").trim()}<`);
 }
 
-export type XmltvResult = { xml: string; live: number; enriched: number; shows: number; channels: Record<string, string> };
+export type XmltvResult = { xml: string; live: number; enriched: number; shows: number; episodes: number; channels: Record<string, string> };
 
 /** A custom show's programme gets the show's description and categories (titles stay ErsatzTV's). */
 function showDetails(inner: string, guide: { desc: string; categories: string[] }) {
@@ -89,10 +91,35 @@ function showDetails(inner: string, guide: { desc: string; categories: string[] 
     tail,
   ].filter(Boolean);
 }
+// XMLTV order: <episode-num> goes before these (and after everything else ErsatzTV writes)
+const AFTER_EPISODE_NUM = /<(?:video|audio|previously-shown|premiere|last-chance|new|subtitles|rating|star-rating|review|image)\b/;
+
+/**
+ * A downloaded video (src/runtime/video-index.ts): its channel as the title, the
+ * video's own title as the episode, numbered within its channel, with its upload date.
+ */
+function episodeDetails(inner: string, v: VideoInfo) {
+  const t = /<title\b[^>]*>([\s\S]*?)<\/title>\s*/.exec(inner)!;
+  const head = inner.slice(0, t.index).trim();
+  let tail = inner.slice(t.index + t[0].length).trim();
+  const nums = [
+    // xmltv_ns is zero-based "season.episode.part": no season, episode N
+    v.episode !== null && `<episode-num system="xmltv_ns">.${v.episode - 1}.</episode-num>`,
+    v.episode !== null && `<episode-num system="onscreen">E${v.episode}</episode-num>`,
+    v.aired && `<episode-num system="original-air-date">${v.aired}</episode-num>`,
+  ].filter(Boolean);
+  if (nums.length) {
+    const num = nums.join("\n    ");
+    const at = AFTER_EPISODE_NUM.exec(tail);
+    tail = at ? `${tail.slice(0, at.index)}${num}\n    ${tail.slice(at.index)}` : `${tail}\n    ${num}`;
+  }
+  return [head, `<title lang="en">${esc(v.show)}</title>`, `<sub-title lang="en">${t[1].trim()}</sub-title>`, tail.trim()].filter(Boolean);
+}
+
 /** A show's programme may start a little off its planned time (ErsatzTV's real clock). */
 const SHOW_MATCH_MS = 30 * MIN;
 
-export function rewriteXmltv(xml: string, plan: NetworkPlan): XmltvResult {
+export function rewriteXmltv(xml: string, plan: NetworkPlan, videos: VideoIndex = EMPTY_INDEX): XmltvResult {
   const ids = channelIds(
     xml,
     plan.channels.map((c) => c.channel.number),
@@ -100,6 +127,7 @@ export function rewriteXmltv(xml: string, plan: NetworkPlan): XmltvResult {
   let live = 0;
   let enriched = 0;
   let shows = 0;
+  let episodes = 0;
   xml = dropReplacementChars(xml);
   const out = xml.replace(/<programme\b([^>]*)>([\s\S]*?)<\/programme>/g, (whole, attrs: string, inner: string) => {
     const t = /<title\b([^>]*)>([\s\S]*?)<\/title>/.exec(inner);
@@ -112,7 +140,13 @@ export function rewriteXmltv(xml: string, plan: NetworkPlan): XmltvResult {
       const plan_ = ch ? plan.channels.find((c) => c.channel.number === ch) : undefined;
       const w = st !== null ? toWall(st, plan.tz) : null;
       const seg = plan_ && w !== null ? plan_.segments.find((s) => s.guide && s.guide.title === title && Math.abs(s.start - w) <= SHOW_MATCH_MS) : undefined;
-      if (!seg?.guide || (!seg.guide.desc && !seg.guide.categories.length)) return whole;
+      if (!seg?.guide || (!seg.guide.desc && !seg.guide.categories.length)) {
+        // a downloaded video on a TESN channel: an episode of its channel's show
+        const v = ch && !/<sub-title\b/.test(inner) ? videos.byTitle.get(titleKey(title)) : undefined;
+        if (!v) return whole;
+        episodes++;
+        return `<programme${attrs}>\n    ${episodeDetails(inner, v).join("\n    ")}\n  </programme>`;
+      }
       shows++;
       return `<programme${attrs}>\n    ${showDetails(inner, seg.guide).join("\n    ")}\n  </programme>`;
     }
@@ -144,5 +178,5 @@ export function rewriteXmltv(xml: string, plan: NetworkPlan): XmltvResult {
     ].filter(Boolean);
     return `<programme${attrs}>\n    ${parts.join("\n    ")}\n  </programme>`;
   });
-  return { xml: out, live, enriched, shows, channels: Object.fromEntries(ids) };
+  return { xml: out, live, enriched, shows, episodes, channels: Object.fromEntries(ids) };
 }

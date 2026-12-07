@@ -5,6 +5,7 @@ import { refreshMatchesNow } from "@/planner/actions";
 import { currentPlan } from "@/planner/current";
 import { DAY, HOUR, hhmm, midnight, parts } from "@/planner/time";
 import type { Game, Placement, SegmentKind } from "@/planner/types";
+import { gameLine, gameState } from "@/planner/describe";
 import { Badge, Flash, List, Loading, Notice, Page, Section, Submit } from "../../ui";
 import { DayStrip, Legend } from "./strip";
 
@@ -113,16 +114,13 @@ async function Body({ searchParams }: Pick<PageProps<"/timeline">, "searchParams
 }
 
 function GameLine({ g }: { g: Game }) {
+  const state = gameState(g);
   return (
     <li className="flex flex-wrap items-center gap-x-2">
       <span className="font-mono text-xs tabular-nums text-zinc-500">{hhmm(g.start)}</span>
-      <span>
-        {g.match.team1} vs {g.match.team2}
-      </span>
-      <span className="text-zinc-500">
-        Bo{g.bo}
-        {g.match.series ? ` · ${g.match.series}` : ""}
-      </span>
+      <span>{gameLine(g)}</span>
+      {state === "live" && <Badge tone="error">● live</Badge>}
+      {state === "done" && <Badge>done</Badge>}
       {!g.streamsKnown && <Badge tone="warn">streams not listed yet: assumed official</Badge>}
     </li>
   );
@@ -142,6 +140,7 @@ function LiveRow({ p }: { p: Placement }) {
         <span className="font-medium">{p.title}</span>
         <Badge>{b.key}</Badge>
         <span className="text-sm text-zinc-500">{b.games.length} match(es)</span>
+        {b.games.some((g) => gameState(g) === "live") && <Badge tone="error">● live</Badge>}
         {b.games.some((g) => !g.streamsKnown) && <Badge tone="warn">streams unknown</Badge>}
       </summary>
       <div className="border-t border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800">

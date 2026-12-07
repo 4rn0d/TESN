@@ -109,3 +109,9 @@ export const hhmm = (wall: number) => {
   const p = parts(wall);
   return `${pad(p.h)}:${pad(p.mi)}`;
 };
+
+/** 12-hour clock for viewers: 5:00 PM, 12:15 AM. */
+export const clock12 = (wall: number) => {
+  const p = parts(wall);
+  return `${p.h % 12 || 12}:${pad(p.mi)} ${p.h < 12 ? "AM" : "PM"}`;
+};

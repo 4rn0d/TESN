@@ -4,7 +4,8 @@ import { parseConfigText } from "@/config/io";
 import { configSchema, type ConfigDoc } from "@/config/schema";
 import { classify, type VlrEvent } from "@/events/classify";
 import { planNetwork } from "@/planner/plan";
-import { toInstant } from "@/planner/time";
+import { clock12, HOUR, MIN, toInstant } from "@/planner/time";
+import { gameLine, matchup } from "@/planner/describe";
 import type { Match, MatchDetails } from "@/planner/types";
 import { blocksOnAir, readStreamlink, START_AHEAD_MS, twitchName } from "./live-watch";
 import { contentFor, liveSignature, rendererSteps } from "./plan-service";
@@ -43,10 +44,16 @@ describe("renderer plan", () => {
 
   it("uses Settings → Filler as every channel's FILLER pool when set", () => {
     const own = content.pools.find((p) => p.key === "FILLER");
-    expect(own?.query).toBe("library_id:18");
+    expect(own?.query).toBe("(library_id:18) AND NOT state:FileNotFound AND NOT state:Unavailable");
     const set = { ...doc, settings: { ...doc.settings, fillerQuery: 'library_name:"Ads"' } };
     const pools = contentFor(set, vct.channel.number)!.pools.filter((p) => p.key === "FILLER");
-    expect(pools).toEqual([{ key: "FILLER", kind: "search", query: 'library_name:"Ads"', order: "shuffle" }]);
+    expect(pools).toEqual([{ key: "FILLER", kind: "search", query: '(library_name:"Ads") AND NOT state:FileNotFound AND NOT state:Unavailable', order: "shuffle" }]);
+  });
+
+  it("leaves ErsatzTV's trash (deleted files) and unavailable items out of every search", () => {
+    for (const p of content.pools.filter((p) => p.kind === "search")) {
+      expect(p.query).toMatch(/^\(.+\) AND NOT state:FileNotFound AND NOT state:Unavailable$/);
+    }
   });
 
   it("gives local times with offsets, a relay-missing fill on live pads, and never an undeclared pool", () => {
@@ -93,6 +100,16 @@ describe("live-end watch", () => {
 });
 
 describe("XMLTV", () => {
+  it("writes each match as time, teams, best-of and stage, and a stage for a match without teams", () => {
+    const game = (team1: string, team2: string, series: string, bo = 3) =>
+      ({ match: { id: "1", eventId: 1, timestamp: null, series, team1, team2, status: "Upcoming" }, start: 0, bo, streamsKnown: true });
+    expect(gameLine(game("Cloud9", "YFP", "Upper Semifinals"))).toBe("Cloud9 vs YFP · Best of 3 · Upper Semifinals");
+    expect(gameLine(game("TBD", "TBD", "Grand Final", 5))).toBe("Grand Final · Best of 5 · teams to be decided");
+    expect(gameLine(game("Cloud9", "TBD", "Lower Final"))).toBe("Cloud9 vs TBD · Best of 3 · Lower Final");
+    expect(matchup(game("TBD", "TBD", "Grand Final"))).toBe("Grand Final");
+    expect([clock12(17 * HOUR), clock12(0), clock12(12 * HOUR + 15 * MIN)]).toEqual(["5:00 PM", "12:00 AM", "12:15 PM"]);
+  });
+
   const xmltvTime = (instant: number) => {
     const wall = new Date(instant - 5 * 3600_000).toISOString().replace(/\D/g, "").slice(0, 14);
     return `${wall} -0500`;
@@ -127,7 +144,7 @@ describe("XMLTV", () => {
     const prog = /<programme[\s\S]*?<\/programme>/.exec(xml)![0];
     expect(prog).toContain(`<title lang="en">${firstLive.title}</title>`);
     expect(prog).toMatch(/<sub-title lang="en">.+ vs .+<\/sub-title>/);
-    expect(prog).toMatch(/<desc lang="en">\d\d:\d\d .+ vs .+ \(Bo\d/);
+    expect(prog).toMatch(/<desc lang="en">\d{1,2}:\d\d [AP]M .+ vs .+ · Best of \d/);
     expect(prog).toContain("<category lang=\"en\">Esports</category>");
     expect(prog).not.toContain("Movie");
     expect(prog).toContain('<icon src="http://x/logo.png" />');

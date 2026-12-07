@@ -6,6 +6,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ersatztvUrl: "http://localhost:8409",
   dispatcharrUrl: "",
   remoteStreamsDir: "",
+  videosDir: "",
   fillerQuery: "",
   adsStreamUrl: "",
   alignMinutes: 15,

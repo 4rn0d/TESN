@@ -128,6 +128,7 @@ export async function saveSettings(f: FormData) {
       ersatztvUrl: str(f, "ersatztvUrl"),
       dispatcharrUrl: str(f, "dispatcharrUrl"),
       remoteStreamsDir: str(f, "remoteStreamsDir"),
+      videosDir: str(f, "videosDir"),
       timezone: str(f, "timezone"),
     };
   });

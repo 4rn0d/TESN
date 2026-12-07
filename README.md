@@ -58,6 +58,11 @@ kind, the query (or collection name), an order (shuffle or oldest first) and a n
   the query itself always visible, editable, and checked as you type (`src/config/query.ts`:
   unclosed quotes or parentheses, lower-case operators, misspelt fields, bad lengths).
   ErsatzTV's API can't run a search outside a playout build, so there is no live preview.
+- **Trash left out:** ErsatzTV keeps a deleted file in its trash (`state:FileNotFound`),
+  and a missing media-server item as `state:Unavailable`, and its search still returns
+  them. The app sends every search as `(<query>) AND NOT state:FileNotFound AND NOT
+  state:Unavailable` (`withoutTrash`, `src/runtime/plan-service.ts`); the config keeps the
+  query as written.
 - **Status:** at each build the renderer peeks every declared pool and sends what it found
   with its plan request (`pools=KEY:ok,KEY:empty,KEY:failed`); the Pools and Channels pages
   show it per channel.
@@ -244,8 +249,22 @@ ErsatzTV keeps playing; it just asks the app what to play. Everything is on the
 - **ErsatzTV API key** (for resets): `TESN_ERSATZTV_API_KEY` in the compose file, or
   entered under **Settings**. Never in the config export.
 - **Guide**: `GET /xmltv.xml?token=…` is ErsatzTV's XMLTV with each `LIVE · …`
-  programme rewritten: prefix removed, block title, match-ups as sub-title, match list
-  as description, Sports/Esports categories, `<live />`. Team names, times, best-of and
+  programme rewritten: prefix removed, block title, match-ups as sub-title (the stage
+  for a match without teams yet), one line per match as description
+  (`5:00 PM Cloud9 vs YFP · Best of 3 · Upper Semifinals`, `src/planner/describe.ts`,
+  shared with the Timeline), Sports/Esports categories, `<live />`.
+  **Downloaded videos as episodes** (Settings → Videos folder, mounted read-only,
+  see `docker-compose.yaml`): a downloader such as Youtarr writes each video as a
+  standalone movie with an `.nfo` (title, `<studio>` = the channel, `<premiered>`),
+  so ErsatzTV guides it as a one-off. `src/runtime/video-index.ts` reads those
+  `.nfo` files (every 10 minutes at most), and a programme on a TESN channel whose
+  title matches one becomes `<title>` = the channel, `<sub-title>` = the video, and
+  episode N (`xmltv_ns` `.N-1.`, `onscreen` `EN`) plus its date (`original-air-date`).
+  N counts that channel's videos in the folder by upload date, the oldest being 1
+  (`numberEpisodes`): a video downloaded later with an older date moves the ones
+  after it up by one. Titles match without
+  case, punctuation or emoji. A title found on two channels is left alone.
+  Channel name: `<showtitle>`, else `<studio>`, else the channel folder. Team names, times, best-of and
   stage only: never scores. Replaces the `tesn-epg` stack once Jellyfin points here.
 
 Checks: `npm test` (plan API, live watch, reset signature, XMLTV) and

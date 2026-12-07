@@ -53,6 +53,12 @@ export const settingsSchema = z.object({
   /** Folder of ErsatzTV's Remote Streams library, as seen on its host (relay set-up helper only). */
   remoteStreamsDir: z.string().trim().default(""),
   /**
+   * Folder of downloaded videos with an .nfo beside each (e.g. a YouTube
+   * downloader's), as mounted into TESN Control. Set: the guide shows such a
+   * video as an episode of its channel (src/runtime/video-index.ts).
+   */
+  videosDir: z.string().trim().default(""),
+  /**
    * ErsatzTV search for the short clips (ads, bumpers) that close gaps exactly.
    * Set: replaces every channel's FILLER pool. Empty: each channel's own.
    */

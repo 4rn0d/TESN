@@ -33,6 +33,15 @@ export function planWindow(fromMs: number, toMs: number, db: Db = getDb()) {
   return { doc, events, plan };
 }
 
+/**
+ * ErsatzTV keeps a deleted file in its trash (state FileNotFound) and a missing
+ * media-server item as Unavailable, and its search returns them like any other
+ * item: every search the renderer declares leaves them out, so a pool never
+ * schedules something that can't play.
+ */
+export const PLAYABLE_ONLY = "NOT state:FileNotFound AND NOT state:Unavailable";
+export const withoutTrash = (query: string) => `(${query}) AND ${PLAYABLE_ONLY}`;
+
 /** What a channel's renderer declares: its pools, the relays of the feeds it carries, and its grid (offline fallback). */
 /** The pool that closes gaps exactly (see src/planner/build.ts). */
 export const FILLER = "FILLER";
@@ -95,7 +104,7 @@ export function contentFor(doc: ConfigDoc, number: string, days: DayInfo = new M
       ...(filler ? [filler] : []),
       ...(pg ? [{ key: POSTGAME, kind: pg.kind, query: pg.query, order: pg.order }] : []),
       ...perDay,
-    ],
+    ].map((p) => (p.kind === "search" ? { ...p, query: withoutTrash(p.query) } : p)),
     /**
      * The renderer wraps each shuffled pool in a one-entry ErsatzTV playlist:
      * ErsatzTV's history saves a playlist's shuffle seed, not a search's, so after
