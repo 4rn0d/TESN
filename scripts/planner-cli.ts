@@ -19,7 +19,7 @@ import { runMigrations } from "@/db/migrate";
 import { loadConfig } from "@/config/store";
 import { classify, type VlrEvent } from "@/events/classify";
 import { cachedEvents, refreshEvents } from "@/events/discover";
-import { fetchDetails, fetchEventMatches } from "@/planner/matches";
+import { fetchDetails, fetchEventMatches, matchStart } from "@/planner/matches";
 import { planNetwork, stepsJson } from "@/planner/plan";
 import { contentFor, rendererSteps } from "@/runtime/plan-service";
 import { DAY, parseVlrTimestamp } from "@/planner/time";
@@ -48,7 +48,7 @@ async function capture(out: string, ids: number[]) {
   const matches: Match[] = [];
   // live or finished matches have no unix_timestamp: their listed start instead
   for (const id of eventIds)
-    matches.push(...(await fetchEventMatches(api, id)).map(({ listed, ...m }) => ({ ...m, timestamp: m.timestamp ?? listed })));
+    matches.push(...(await fetchEventMatches(api, id)).map(({ listed, ...m }) => ({ ...m, timestamp: matchStart(m.timestamp, listed) })));
   const inWindow = matches.filter((m) => {
     const t = m.timestamp ? parseVlrTimestamp(m.timestamp) : null;
     return t !== null && t >= now - 2 * DAY && t <= now + 5 * DAY;

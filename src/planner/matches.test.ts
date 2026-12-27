@@ -51,4 +51,28 @@ describe("match start times", () => {
     saveMatches([{ ...match({ timestamp: "2026-12-06 22:30:00" }), listed: "2026-12-06 22:00:00" }]);
     expect(cachedMatches([3179]).matches[0].timestamp).toBe("2026-12-06 22:30:00");
   });
+
+  // vlrggapi on 2026-12-27, VCT 2027: Americas Kickoff, Lower Round 1: listed for
+  // Jan 28 at 3:00 PM (20:00 UTC) with a unix_timestamp of today 21:45
+  const kickoff = { timestamp: "2026-12-27 21:45:00", listed: "2027-01-28 20:00:00" };
+
+  it("trusts the listed date and time over a vlrggapi start more than 12 h off", async () => {
+    const { matchStart, listedTimestamp } = await import("./matches");
+    expect(listedTimestamp("Thu, January 28, 2027", "3:00 PM")).toBe(kickoff.listed);
+    expect(matchStart(kickoff.timestamp, kickoff.listed)).toBe(kickoff.listed);
+    // close to the listing: vlrggapi's own start, as before
+    expect(matchStart("2026-12-06 22:30:00", "2026-12-06 22:00:00")).toBe("2026-12-06 22:30:00");
+    expect(matchStart(null, kickoff.listed)).toBe(kickoff.listed);
+    expect(matchStart(kickoff.timestamp, null)).toBe(kickoff.timestamp);
+  });
+
+  it("corrects a wrong start already cached, even once vlrggapi stops sending one", async () => {
+    const { saveMatches, cachedMatches } = await import("./matches");
+    // cached by an older version, which trusted vlrggapi's start
+    saveMatches([{ ...match({ timestamp: kickoff.timestamp }), listed: null }]);
+    expect(cachedMatches([3179]).matches[0].timestamp).toBe(kickoff.timestamp);
+    // next refresh: no unix_timestamp (live or over), but the listing is there
+    saveMatches([{ ...match({ timestamp: null, status: "LIVE" }), listed: kickoff.listed }]);
+    expect(cachedMatches([3179]).matches[0].timestamp).toBe(kickoff.listed);
+  });
 });

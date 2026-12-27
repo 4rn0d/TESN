@@ -54,7 +54,27 @@ export function listedTimestamp(date: string | undefined, time: string | undefin
   return `${at.getUTCFullYear()}-${pad(at.getUTCMonth() + 1)}-${pad(at.getUTCDate())} ${pad(at.getUTCHours())}:${pad(at.getUTCMinutes())}:00`;
 }
 
-/** A listed match: `timestamp` is vlrggapi's own (null once live or over), `listed` the start from the listed date and time. */
+/** How far vlrggapi's own start may be from vlr's listed date and time before the listing wins. */
+const LISTED_WINS_AFTER_MS = 12 * 3600_000;
+
+/**
+ * A match's start: vlrggapi's own `unix_timestamp`, unless vlr's listed date and
+ * time put the match more than 12 h away. Then the listing, as vlr shows it.
+ * vlrggapi has returned starts about a month early for whole events (the 2027
+ * Kickoffs: Jan 28 listed, Dec 27 as unix_timestamp), which put live blocks on
+ * days with no match. 12 h is more than any time-zone slip of the listing.
+ */
+export function matchStart(timestamp: string | null, listed: string | null): string | null {
+  if (!timestamp) return listed;
+  if (!listed) return timestamp;
+  const own = parseVlrTimestamp(timestamp);
+  const shown = parseVlrTimestamp(listed);
+  if (own === null) return listed;
+  if (shown === null) return timestamp;
+  return Math.abs(own - shown) > LISTED_WINS_AFTER_MS ? listed : timestamp;
+}
+
+/** A listed match: `timestamp` is its start (null once live or over, see matchStart), `listed` the start from the listed date and time. */
 export type ListedMatch = Match & { listed: string | null };
 
 /** GET /v2/events/matches: the event's matches, team names only. */
@@ -68,7 +88,7 @@ export async function fetchEventMatches(apiUrl: string, eventId: number): Promis
   return (body.data?.segments ?? []).map((m) => ({
     id: String(m.match_id),
     eventId,
-    timestamp: m.unix_timestamp || null,
+    timestamp: m.unix_timestamp ? matchStart(m.unix_timestamp, listedTimestamp(m.date, m.time)) : null,
     series: m.event_series ?? "",
     team1: m.team1?.name || "TBD",
     team2: m.team2?.name || "TBD",
@@ -111,6 +131,7 @@ export async function fetchDetails(apiUrl: string, matchId: string): Promise<Mat
  * vlrggapi drops a match's unix_timestamp once it is live or over: the start
  * cached while it was upcoming is kept (else its live block would vanish as it
  * goes live), and the listed date and time fill in a match never seen before.
+ * Either way the listing overrides a start more than 12 h off (matchStart).
  */
 export function saveMatches(matches: (Match & { listed?: string | null })[], db: Db = getDb()) {
   const listedAt = new Date().toISOString();
@@ -118,11 +139,17 @@ export function saveMatches(matches: (Match & { listed?: string | null })[], db:
     for (const m of matches) {
       const row = { eventId: m.eventId, series: m.series, team1: m.team1, team2: m.team2, status: m.status, listedAt };
       const listed = m.listed ?? null;
+      // no start from vlrggapi (live or over): the cached one, checked against the
+      // listing too, so a wrong start cached before matchStart is corrected
+      const cached = m.timestamp
+        ? null
+        : (tx.select({ timestamp: vlrMatch.timestamp }).from(vlrMatch).where(eq(vlrMatch.id, m.id)).get()?.timestamp ?? null);
+      const timestamp = m.timestamp ?? matchStart(cached, listed);
       tx.insert(vlrMatch)
-        .values({ id: m.id, ...row, timestamp: m.timestamp ?? listed })
+        .values({ id: m.id, ...row, timestamp })
         .onConflictDoUpdate({
           target: vlrMatch.id,
-          set: { ...row, timestamp: sql`coalesce(${m.timestamp}, ${vlrMatch.timestamp}, ${listed})` },
+          set: { ...row, timestamp: sql`coalesce(${timestamp}, ${vlrMatch.timestamp})` },
         })
         .run();
     }
