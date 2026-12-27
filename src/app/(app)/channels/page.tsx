@@ -3,7 +3,7 @@ import { requireUser } from "@/auth/dal";
 import { addChannel } from "@/config/actions";
 import { ROLE_OPTIONS } from "@/config/labels";
 import { loadConfig } from "@/config/store";
-import { Badge, Disclosure, Field, Flash, Grid, List, ListRow, Loading, Page, Select, Submit } from "../../ui";
+import { Badge, Disclosure, Field, Flash, Grid, List, ListRow, Loading, Page, Select, Submit } from "@/app/ui";
 
 export default function ChannelsPage({ searchParams }: PageProps<"/channels">) {
   return (

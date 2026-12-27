@@ -5,7 +5,8 @@ import { deleteShow, saveLiveShows, saveShow } from "@/config/actions";
 import { formatRundown, RUNDOWN_HELP } from "@/config/rundown";
 import { TEAMS_PLACEHOLDER, type ConfigDoc, type ShowConfig } from "@/config/schema";
 import { loadConfig } from "@/config/store";
-import { Badge, Code, Disclosure, Field, Flash, Grid, Hidden, List, Loading, Page, Section, Select, Submit, TextArea } from "../../ui";
+import { Badge, Code, Disclosure, Field, Flash, Grid, Hidden, List, Loading, Page, Section, Select, Submit, TextArea } from "@/app/ui";
+import { LIBRARY_TABS } from "@/app/(app)/sections";
 
 const ENDINGS = [
   { value: "ads", label: "Ads until the end" },
@@ -26,10 +27,11 @@ const WHEN = [
   { value: "poolHasItems", label: "Its pools have items (checked by ErsatzTV)" },
 ];
 
-export default function ShowsPage({ searchParams }: PageProps<"/shows">) {
+export default function ShowsPage({ searchParams }: PageProps<"/library/shows">) {
   return (
     <Page
-      title="Shows"
+      title="Library"
+      tabs={LIBRARY_TABS}
       intro={
         <>
           A show is one guide entry with its own rundown and ad breaks (Settings → Filler). To air one, name its key
@@ -58,7 +60,7 @@ function usesOf(doc: ConfigDoc, key: string) {
   ];
 }
 
-async function Body({ searchParams }: Pick<PageProps<"/shows">, "searchParams">) {
+async function Body({ searchParams }: Pick<PageProps<"/library/shows">, "searchParams">) {
   await requireUser();
   const { saved, error } = await searchParams;
   const doc = loadConfig();
@@ -86,7 +88,7 @@ async function Body({ searchParams }: Pick<PageProps<"/shows">, "searchParams">)
         </form>
       </Section>
 
-      <Section title="Shows">
+      <Section title="Custom shows">
         <List>
           {doc.shows.map((s) => {
             const uses = usesOf(doc, s.key);

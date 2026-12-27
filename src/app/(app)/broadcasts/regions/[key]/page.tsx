@@ -31,13 +31,13 @@ import {
   Page,
   Section,
   Submit,
-} from "../../../ui";
-import { FeedForm, MoveButtons } from "../../feed-form";
-import { FeedRow } from "../../feed-row";
-import { carriedBy, feedEntries } from "../../feeds";
-import { RegionForm } from "../region-form";
+} from "@/app/ui";
+import { FeedForm, MoveButtons } from "@/app/(app)/feed-form";
+import { FeedRow } from "@/app/(app)/feed-row";
+import { carriedBy, feedEntries } from "@/app/(app)/feeds";
+import { RegionForm } from "@/app/(app)/broadcasts/region-form";
 
-export default function RegionPage(props: PageProps<"/regions/[key]">) {
+export default function RegionPage(props: PageProps<"/broadcasts/regions/[key]">) {
   return (
     <Suspense fallback={<Loading />}>
       <Body {...props} />
@@ -45,7 +45,7 @@ export default function RegionPage(props: PageProps<"/regions/[key]">) {
   );
 }
 
-async function Body({ params, searchParams }: PageProps<"/regions/[key]">) {
+async function Body({ params, searchParams }: PageProps<"/broadcasts/regions/[key]">) {
   await requireUser();
   const [{ key }, { saved, error }] = await Promise.all([params, searchParams]);
   const doc = loadConfig();
@@ -57,7 +57,7 @@ async function Body({ params, searchParams }: PageProps<"/regions/[key]">) {
   const regionWide = inRegion.filter((e) => !e.subregion);
 
   return (
-    <Page title={r.name} back={{ href: "/regions", label: "Broadcasts" }} badges={<Badge>rank {r.rank}</Badge>}>
+    <Page title={r.name} back={{ href: "/broadcasts", label: "Broadcasts" }} badges={<Badge>rank {r.rank}</Badge>}>
       <Flash saved={saved} error={error} />
       {waiting.length > 0 && (
         <Notice tone="warn">

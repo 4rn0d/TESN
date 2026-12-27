@@ -1,13 +1,15 @@
 import { Suspense } from "react";
 import { changePassword } from "@/auth/actions";
 import { requireUser } from "@/auth/dal";
-import { Field, Loading, Notice, Page, PASSWORD_ERRORS, Section, Submit } from "../../ui";
+import { getDbStatus } from "@/db/status";
+import { Facts, Field, Loading, Notice, Page, PASSWORD_ERRORS, Section, Submit } from "@/app/ui";
 
 export default function AccountPage({ searchParams }: PageProps<"/account">) {
   return (
     <Page title="Account">
       <Suspense fallback={<Loading />}>
         <PasswordForm searchParams={searchParams} />
+        <About />
       </Suspense>
     </Page>
   );
@@ -30,6 +32,31 @@ async function PasswordForm({ searchParams }: Pick<PageProps<"/account">, "searc
           <Submit>Change password</Submit>
         </div>
       </form>
+    </Section>
+  );
+}
+
+/** This install: what's running and where its data is. */
+async function About() {
+  await requireUser();
+  const db = getDbStatus();
+  return (
+    <Section title="About this install">
+      <Facts
+        items={[
+          ["Version", <span key="v" className="font-mono">{process.env.TESN_VERSION}</span>],
+          [
+            "Build",
+            `${process.env.TESN_CHANNEL}${process.env.TESN_BRANCH ? ` · ${process.env.TESN_BRANCH}` : ""} · built ${process.env.TESN_BUILT_AT}`,
+          ],
+          [
+            "Database",
+            <span key="d" className="break-all font-mono">
+              {db.ok ? `${db.path} · ${db.migrations} migration(s)` : `error: ${db.error}`}
+            </span>,
+          ],
+        ]}
+      />
     </Section>
   );
 }

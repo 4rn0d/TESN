@@ -4,23 +4,25 @@ import { requireUser } from "@/auth/dal";
 import { deleteTierRule, moveTierRule, saveClassification, saveTierRule } from "@/config/actions";
 import { loadConfig } from "@/config/store";
 import { resolveEvents } from "@/events/resolve";
-import { Badge, Code, Disclosure, Field, Flash, Grid, Hidden, List, Loading, Page, Section, Select, Submit } from "../../ui";
-import { MoveButtons } from "../feed-form";
+import { Badge, Code, Disclosure, Field, Flash, Grid, Hidden, List, Loading, Page, Section, Select, Submit } from "@/app/ui";
+import { EVENTS_TABS } from "@/app/(app)/sections";
+import { MoveButtons } from "@/app/(app)/feed-form";
 
 const TIER_OPTIONS = [1, 2, 3, 4, 5].map((t) => ({
   value: String(t),
   label: `T${t} · ${["Champions", "Masters", "Kickoff / Cups", "Closed qualifiers", "Open qualifiers"][t - 1]}`,
 }));
 
-export default function RulesPage({ searchParams }: PageProps<"/rules">) {
+export default function RulesPage({ searchParams }: PageProps<"/events/rules">) {
   return (
     <Page
-      title="Classification rules"
+      title="Events"
+      tabs={EVENTS_TABS}
       intro={
         <>
           How a vlr event title becomes a tier. Patterns are regular expressions, case-insensitive; <Code>\b</Code>{" "}
           marks a word boundary (so <Code>\bChampions\b</Code> doesn&apos;t match &quot;Championship&quot;). Regions
-          are matched the same way, under <Link href="/regions" className="underline">Broadcasts</Link>.
+          are matched the same way, under <Link href="/broadcasts" className="underline">Broadcasts</Link>.
         </>
       }
     >
@@ -31,7 +33,7 @@ export default function RulesPage({ searchParams }: PageProps<"/rules">) {
   );
 }
 
-async function Body({ searchParams }: Pick<PageProps<"/rules">, "searchParams">) {
+async function Body({ searchParams }: Pick<PageProps<"/events/rules">, "searchParams">) {
   await requireUser();
   const { saved, error } = await searchParams;
   const { classification: c } = loadConfig();

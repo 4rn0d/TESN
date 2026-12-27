@@ -1,5 +1,5 @@
 import type { FeedConfig } from "@/config/schema";
-import { Code, Field, Grid, Hidden, Submit, TextArea } from "../ui";
+import { Code, Field, Grid, Hidden, Submit, TextArea } from "@/app/ui";
 
 type Action = (f: FormData) => Promise<void>;
 

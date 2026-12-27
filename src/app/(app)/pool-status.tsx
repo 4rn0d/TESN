@@ -1,6 +1,6 @@
 import type { PoolStatus } from "@/db/schema";
 import { renderedChannels } from "@/runtime/plan-service";
-import { Badge } from "../ui";
+import { Badge } from "@/app/ui";
 
 export type ChannelPoolStatus = { status: PoolStatus; at: string };
 

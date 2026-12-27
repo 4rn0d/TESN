@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { removeErsatztvApiKey, saveErsatztvApiKey, testErsatztvKey } from "@/runtime/actions";
-import { Code, Notice, Submit } from "../../ui";
+import { Code, Notice, Submit } from "@/app/ui";
 
 const inputCls =
   "w-full rounded-md border border-zinc-300 bg-transparent px-2.5 py-1.5 font-mono text-sm outline-none focus:border-zinc-500 dark:border-zinc-700";

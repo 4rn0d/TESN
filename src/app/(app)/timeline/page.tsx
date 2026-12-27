@@ -1,19 +1,19 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/dal";
-import { refreshMatchesNow } from "@/planner/actions";
+import { refreshNow } from "@/planner/actions";
 import { currentPlan } from "@/planner/current";
 import { DAY, HOUR, hhmm, midnight, parts } from "@/planner/time";
 import type { Game, Placement, SegmentKind } from "@/planner/types";
 import { gameLine, gameState } from "@/planner/describe";
-import { Badge, Flash, List, Loading, Notice, Page, Section, Submit } from "../../ui";
+import { Badge, Flash, Hidden, List, Loading, Notice, Page, Section, Submit } from "@/app/ui";
 import { DayStrip, Legend } from "./strip";
 
 export default function TimelinePage({ searchParams }: PageProps<"/timeline">) {
   return (
     <Page
       title="Timeline"
-      intro="What each channel would play over the next 3 days, planned from vlrggapi and the config. Shadow only: nothing is sent to ErsatzTV yet."
+      intro="What each channel plays over the next 3 days, planned from vlrggapi and the config. Only channels on the renderer (ErsatzTV → Status) actually follow it."
     >
       <Suspense fallback={<Loading />}>
         <Body searchParams={searchParams} />
@@ -55,8 +55,9 @@ async function Body({ searchParams }: Pick<PageProps<"/timeline">, "searchParams
             </span>
           )}
         </p>
-        <form action={refreshMatchesNow}>
-          <Submit tone="quiet">Refresh matches</Submit>
+        <form action={refreshNow}>
+          <Hidden name="back" value="/timeline" />
+          <Submit tone="quiet">Refresh from vlrggapi</Submit>
         </form>
       </div>
       {status.error && !status.running && <Notice tone="warn">Last match refresh: {status.error}</Notice>}

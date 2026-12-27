@@ -1,15 +1,18 @@
 import { Suspense } from "react";
 import { requireUser } from "@/auth/dal";
-import { saveFiller, saveLiveWatch, saveSettings, saveTiming } from "@/config/actions";
+import { saveFiller, saveSettings, saveTiming } from "@/config/actions";
 import { loadConfig } from "@/config/store";
-import { API_KEY_ENV, ersatztvApiKey } from "@/runtime/api-key";
 import { videoIndex } from "@/runtime/video-index";
-import { ApiKeyForm } from "./api-key-form";
-import { Badge, Code, Field, Flash, Grid, Loading, Notice, Page, Section, Submit, TextArea } from "../../ui";
+import { Badge, Code, Field, Flash, Grid, Loading, Notice, Page, Section, Submit, TextArea } from "@/app/ui";
+import { SETTINGS_TABS } from "@/app/(app)/sections";
 
 export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
   return (
-    <Page title="Settings" intro="Where the services are, and the timing rules every live block follows.">
+    <Page
+      title="Settings"
+      tabs={SETTINGS_TABS}
+      intro="Where the services are, the timing rules every live block follows, and how gaps are filled. The ErsatzTV API key and the live-end watch are under ErsatzTV."
+    >
       <Suspense fallback={<Loading />}>
         <Body searchParams={searchParams} />
       </Suspense>
@@ -22,8 +25,7 @@ const isLoopback = (url: string) => /\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(
 async function Body({ searchParams }: Pick<PageProps<"/settings">, "searchParams">) {
   await requireUser();
   const { saved, error } = await searchParams;
-  const { settings: s, timing: t, liveWatch: w } = loadConfig();
-  const apiKey = ersatztvApiKey().source;
+  const { settings: s, timing: t } = loadConfig();
   const videos = s.videosDir ? await videoIndex(s.videosDir) : null;
   const bo = Object.entries(t.boMinutes)
     .sort(([a], [b]) => Number(a) - Number(b))
@@ -72,34 +74,18 @@ async function Body({ searchParams }: Pick<PageProps<"/settings">, "searchParams
       </Section>
 
       <Section
-        title="Downloaded videos as episodes"
-        intro="Videos saved with an .nfo file beside each one, such as a YouTube downloader's, air as one-off programmes. With their folder set, the guide shows each one as an episode: the channel (the .nfo's studio) as the show, the video's title as the episode, numbered by upload date among that channel's videos in the folder (the oldest is episode 1), with its date."
-        actions={videos ? (videos.error ? <Badge tone="warn">not found</Badge> : <Badge tone="ok">{videos.videos} videos</Badge>) : <Badge>off</Badge>}
+        title="Live block timing"
+        intro="A block starts at the first match minus the pre-show (rounded down to the quarter-hour) and ends after the last match's best-of length plus the overrun buffer (rounded up)."
       >
-        <form action={saveSettings} className="flex flex-col gap-3">
-          {/* the rest of Services, so saving here keeps it */}
-          <input type="hidden" name="vlrApiUrl" value={s.vlrApiUrl} />
-          <input type="hidden" name="ersatztvUrl" value={s.ersatztvUrl} />
-          <input type="hidden" name="dispatcharrUrl" value={s.dispatcharrUrl} />
-          <input type="hidden" name="remoteStreamsDir" value={s.remoteStreamsDir} />
-          <input type="hidden" name="timezone" value={s.timezone} />
-          <Field
-            label="Videos folder"
-            name="videosDir"
-            defaultValue={s.videosDir}
-            required={false}
-            mono
-            placeholder="/videos"
-            hint="The downloads folder, mounted read-only into TESN Control (see the compose file). Empty: off. Read again every 10 minutes."
-          />
-          {videos?.error && <Notice tone="warn">{videos.error}</Notice>}
-          {videos && !videos.error && (
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              {videos.videos} videos from {videos.shows.length} channel(s){videos.shows.length ? `: ${videos.shows.map((x) => `${x.name} (${x.videos})`).join(", ")}` : ""}.
-            </p>
-          )}
+        <form action={saveTiming} className="flex flex-col gap-3">
+          <Grid cols={3}>
+            <Field label="Pre-show (min)" name="preshowMinutes" type="number" min={0} defaultValue={t.preshowMinutes} />
+            <Field label="Overrun buffer (min)" name="overrunBufferMinutes" type="number" min={0} defaultValue={t.overrunBufferMinutes} />
+            <Field label="Recap / Post Game (min)" name="recapMinutes" type="number" min={0} defaultValue={t.recapMinutes} />
+          </Grid>
+          <TextArea label="Best-of lengths (min), one per line" name="boMinutes" rows={3} defaultValue={bo} required />
           <div>
-            <Submit>Save videos folder</Submit>
+            <Submit>Save timing</Submit>
           </div>
         </form>
       </Section>
@@ -146,56 +132,38 @@ async function Body({ searchParams }: Pick<PageProps<"/settings">, "searchParams
       </Section>
 
       <Section
-        title="ErsatzTV API key"
-        intro="Lets TESN Control reset playouts (live-end watch, plan changes, the Reset button). Find it in ErsatzTV's settings or its api-secrets.json. Kept out of the config export."
-        actions={
-          apiKey === "env" ? (
-            <Badge tone="ok">set in the compose file</Badge>
-          ) : apiKey === "settings" ? (
-            <Badge tone="ok">set</Badge>
-          ) : (
-            <Badge tone="warn">not set</Badge>
-          )
-        }
+        title="Downloaded videos as episodes"
+        intro="Videos saved with an .nfo file beside each one, such as a YouTube downloader's, air as one-off programmes. With their folder set, the guide shows each one as an episode: the channel (the .nfo's studio) as the show, the video's title as the episode, numbered by upload date among that channel's videos in the folder (the oldest is episode 1), with its date."
+        actions={videos ? (videos.error ? <Badge tone="warn">not found</Badge> : <Badge tone="ok">{videos.videos} videos</Badge>) : <Badge>off</Badge>}
       >
-        <ApiKeyForm source={apiKey} envName={API_KEY_ENV} />
-      </Section>
-
-      <Section
-        title="Live block timing"
-        intro="A block starts at the first match minus the pre-show (rounded down to the quarter-hour) and ends after the last match's best-of length plus the overrun buffer (rounded up)."
-      >
-        <form action={saveTiming} className="flex flex-col gap-3">
-          <Grid cols={3}>
-            <Field label="Pre-show (min)" name="preshowMinutes" type="number" min={0} defaultValue={t.preshowMinutes} />
-            <Field label="Overrun buffer (min)" name="overrunBufferMinutes" type="number" min={0} defaultValue={t.overrunBufferMinutes} />
-            <Field label="Recap / Post Game (min)" name="recapMinutes" type="number" min={0} defaultValue={t.recapMinutes} />
-          </Grid>
-          <TextArea label="Best-of lengths (min), one per line" name="boMinutes" rows={3} defaultValue={bo} required />
+        <form action={saveSettings} className="flex flex-col gap-3">
+          {/* the rest of Services, so saving here keeps it */}
+          <input type="hidden" name="vlrApiUrl" value={s.vlrApiUrl} />
+          <input type="hidden" name="ersatztvUrl" value={s.ersatztvUrl} />
+          <input type="hidden" name="dispatcharrUrl" value={s.dispatcharrUrl} />
+          <input type="hidden" name="remoteStreamsDir" value={s.remoteStreamsDir} />
+          <input type="hidden" name="timezone" value={s.timezone} />
+          <Field
+            label="Videos folder"
+            name="videosDir"
+            defaultValue={s.videosDir}
+            required={false}
+            mono
+            placeholder="/videos"
+            hint="The downloads folder, mounted read-only into TESN Control (see the compose file). Empty: off. Read again every 10 minutes."
+          />
+          {videos?.error && <Notice tone="warn">{videos.error}</Notice>}
+          {videos && !videos.error && (
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              {videos.videos} videos from {videos.shows.length} channel(s){videos.shows.length ? `: ${videos.shows.map((x) => `${x.name} (${x.videos})`).join(", ")}` : ""}.
+            </p>
+          )}
           <div>
-            <Submit>Save timing</Submit>
+            <Submit>Save videos folder</Submit>
           </div>
         </form>
       </Section>
 
-      <Section title="Live end watch" intro="Ends a block early when its Twitch channel has been offline long enough.">
-        <form action={saveLiveWatch} className="flex flex-col gap-3">
-          <Grid cols={3}>
-            <Field label="Offline checks in a row" name="offlineChecks" type="number" min={1} defaultValue={w.offlineChecks} />
-            <Field
-              label="Never end before (min after start)"
-              name="minLiveMinutes"
-              type="number"
-              min={0}
-              defaultValue={w.minLiveMinutes}
-              hint="Protects the pre-show."
-            />
-          </Grid>
-          <div>
-            <Submit>Save live watch</Submit>
-          </div>
-        </form>
-      </Section>
     </>
   );
 }

@@ -6,10 +6,10 @@ import { clearOverride, saveExtraFeed, saveOverride } from "@/config/actions";
 import { loadConfig } from "@/config/store";
 import { classify } from "@/events/classify";
 import { cachedEvents } from "@/events/discover";
-import { Badge, Check, Code, DangerZone, Disclosure, Facts, Field, Flash, Grid, Hidden, List, Loading, Notice, Page, Section, Select, Submit } from "../../../ui";
-import { FeedForm } from "../../feed-form";
-import { FeedRow } from "../../feed-row";
-import { carriedBy, feedEntries } from "../../feeds";
+import { Badge, Check, Code, DangerZone, Disclosure, Facts, Field, Flash, Grid, Hidden, List, Loading, Notice, Page, Section, Select, Submit } from "@/app/ui";
+import { FeedForm } from "@/app/(app)/feed-form";
+import { FeedRow } from "@/app/(app)/feed-row";
+import { carriedBy, feedEntries } from "@/app/(app)/feeds";
 
 export default function EventPage(props: PageProps<"/events/[id]">) {
   return (

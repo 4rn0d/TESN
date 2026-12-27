@@ -11,7 +11,7 @@ import {
 } from "@/relay/remote-stream";
 import { appBaseUrl } from "@/runtime/app-url";
 import { getServiceToken } from "@/runtime/token";
-import { Check, Code, Field, Hidden, Notice, Submit } from "../ui";
+import { Check, Code, Field, Hidden, Notice, Submit } from "@/app/ui";
 
 const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 const pre = "mt-2 overflow-x-auto rounded bg-zinc-100 p-3 font-mono text-xs select-all dark:bg-zinc-900";

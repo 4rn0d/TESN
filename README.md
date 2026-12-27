@@ -16,7 +16,7 @@ npm test               # config round-trip and validation tests
 
 On first visit with an empty database you are sent to `/setup` to create the
 admin account. To start from the VCT setup, import `config/sample.yaml` under
-**Import / export**.
+**Settings → Import / export**.
 
 - `GET /api/health` → version and database status (503 if the DB is unusable). Public.
 - Schema lives in `src/db/schema.ts`. After changing it: `npm run db:generate`
@@ -26,10 +26,12 @@ admin account. To start from the VCT setup, import `config/sample.yaml` under
 ## Config
 
 Everything the old scripts kept as constants lives in SQLite and is edited in
-the UI: services and timing (**Settings**), classification rules (**Rules**),
-regions and their official broadcasts (**Broadcasts**, one page per broadcast), content
-pools (**Pools**), channels with their day grid and anchored shows (**Channels**), and
-on-screen graphics presets (**Graphics**).
+the UI: services and timing (**Settings**), classification rules (**Events →
+Classification rules**), regions and their official broadcasts (**Broadcasts**, one page
+per broadcast), channels with their live broadcasts, schedule (day grid and anchored
+shows) and pools, one tab each (**Channels**), and what channels draw from: shared pools,
+shows and on-screen graphics presets (**Library**). The ErsatzTV API key and the
+live-end watch settings are under **ErsatzTV**, next to the jobs they drive.
 
 Every change validates the whole config (unknown pools, overlapping dayparts,
 duplicate live keys, carrying a broadcast that has no relay search yet,
@@ -42,7 +44,7 @@ wrong. The shape is defined once, in `src/config/schema.ts`; defaults in
 A **pool** is an ErsatzTV search or collection a channel draws programmes from: a key, a
 kind, the query (or collection name), an order (shuffle or oldest first) and a note.
 
-- **Shared pools** (the **Pools** page; `pools` in the config) are defined once. A channel
+- **Shared pools** (**Library → Pools**; `pools` in the config) are defined once. A channel
   lists the pools it declares to ErsatzTV in `channels[].pools`: a shared pool by key, or a
   full pool of its own (a channel-only pool, or its own version of a shared one, e.g. a
   `SHOWS` without Plat Chat). The list is ErsatzTV's declaration order, which seeds each
@@ -152,7 +154,7 @@ DST days plan the same as the scripts.
 
 ### Shows
 
-A **show** (the **Shows** page; `shows` in the config) is one guide entry with its own
+A **show** (**Library → Shows**; `shows` in the config) is one guide entry with its own
 rundown and ad breaks. It airs where a daypart's pool or an anchored show names its key
 (anchored: for its length), or around live blocks (`liveShows`): **pre-game** (ending at a
 block's start; not for a "(continued)" or back-to-back block), **recap** (after live coverage,
@@ -247,7 +249,7 @@ ErsatzTV keeps playing; it just asks the app what to play. Everything is on the
   What still changes: pools whose items change (new downloads, `released_inthelast`
   searches) draw from a new list. Turning it on changes every pool's order once.
 - **ErsatzTV API key** (for resets): `TESN_ERSATZTV_API_KEY` in the compose file, or
-  entered under **Settings**. Never in the config export.
+  entered under **ErsatzTV → Setup**. Never in the config export.
 - **Guide**: `GET /xmltv.xml?token=…` is ErsatzTV's XMLTV with each `LIVE · …`
   programme rewritten: prefix removed, block title, match-ups as sub-title (the stage
   for a match without teams yet), one line per match as description

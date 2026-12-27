@@ -51,6 +51,17 @@ const nextConfig: NextConfig = {
     TESN_BRANCH: branch,
     TESN_BUILT_AT: process.env.TESN_BUILT_AT || new Date().toISOString().slice(0, 16) + "Z",
   },
+  // Pages moved in the navigation redesign: old bookmarks still land.
+  redirects: async () => [
+    { source: "/regions", destination: "/broadcasts", permanent: false },
+    { source: "/regions/:key", destination: "/broadcasts/regions/:key", permanent: false },
+    { source: "/rules", destination: "/events/rules", permanent: false },
+    { source: "/pools", destination: "/library/pools", permanent: false },
+    { source: "/shows", destination: "/library/shows", permanent: false },
+    { source: "/graphics", destination: "/library/graphics", permanent: false },
+    { source: "/library", destination: "/library/pools", permanent: false },
+    { source: "/config", destination: "/settings/import", permanent: false },
+  ],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
