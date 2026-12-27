@@ -3,12 +3,14 @@ import { requireUser } from "@/auth/dal";
 import { importConfig } from "@/config/actions";
 import { toYaml } from "@/config/io";
 import { loadConfig } from "@/config/store";
-import { Check, Code, Flash, Loading, Page, Section, Submit, TextArea } from "../../ui";
+import { Check, Code, Flash, Loading, Page, Section, Submit, TextArea } from "@/app/ui";
+import { SETTINGS_TABS } from "@/app/(app)/sections";
 
-export default function ConfigPage({ searchParams }: PageProps<"/config">) {
+export default function ConfigPage({ searchParams }: PageProps<"/settings/import">) {
   return (
     <Page
-      title="Import / export"
+      title="Settings"
+      tabs={SETTINGS_TABS}
       intro="The whole config as one YAML file: for backups, for moving to another host, or for sharing a setup."
     >
       <Suspense fallback={<Loading />}>
@@ -18,7 +20,7 @@ export default function ConfigPage({ searchParams }: PageProps<"/config">) {
   );
 }
 
-async function Body({ searchParams }: Pick<PageProps<"/config">, "searchParams">) {
+async function Body({ searchParams }: Pick<PageProps<"/settings/import">, "searchParams">) {
   await requireUser();
   const { saved, error } = await searchParams;
   const yaml = toYaml(loadConfig());

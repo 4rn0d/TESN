@@ -26,7 +26,7 @@ export function feedEntries(doc: ConfigDoc): FeedEntry[] {
             feed,
             title: `${scope} broadcast${feed.suffix}`,
             owner: { kind: "region", region, subregion },
-            ownerHref: `/regions/${region.key}`,
+            ownerHref: `/broadcasts/regions/${region.key}`,
             ownerLabel: subregion ? `${region.name} · ${subregion.name}` : region.name,
             suggestedTitle: `VCT ${scope}${words(feed.suffix) ? ` ${words(feed.suffix)}` : ""}`,
           };

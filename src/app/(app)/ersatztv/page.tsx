@@ -1,25 +1,24 @@
-import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/dal";
 import { loadConfig } from "@/config/store";
 import { API_KEY_ENV, ersatztvApiKey } from "@/runtime/api-key";
-import { resetChannelNow, rotateToken, runJobNow } from "@/runtime/actions";
+import { saveLiveWatch } from "@/config/actions";
+import { resetChannelNow, runJobNow } from "@/runtime/actions";
 import { recentJobs } from "@/runtime/jobs";
 import { listLiveEnds } from "@/runtime/live-ends";
 import { watchStatus } from "@/runtime/live-watch";
 import { renderedChannels, renderStatus } from "@/runtime/plan-service";
-import { getServiceToken } from "@/runtime/token";
 import { workerInfo } from "@/runtime/worker";
-import { Badge, Code, Disclosure, Facts, Flash, Hidden, List, Loading, Notice, Page, Section, Submit } from "../../ui";
-
-const pre = "mt-2 overflow-x-auto rounded bg-zinc-100 p-3 font-mono text-xs select-all dark:bg-zinc-900";
+import { Badge, Code, Disclosure, Facts, Field, Flash, Grid, Hidden, List, Loading, Notice, Page, Section, Submit } from "@/app/ui";
+import { ERSATZTV_TABS } from "@/app/(app)/sections";
 
 export default function ErsatztvPage({ searchParams }: PageProps<"/ersatztv">) {
   return (
     <Page
       title="ErsatzTV"
-      intro="How ErsatzTV plays TESN Control's plan: the renderer each channel's playout runs, the guide for your media server, and the jobs that keep it in step (live-end watch, resets after a plan change)."
+      tabs={ERSATZTV_TABS}
+      intro="How ErsatzTV is following TESN Control's plan right now: each channel's renderer, and the jobs that keep it in step (live-end watch, resets after a plan change). Connecting it is under Setup."
     >
       <Suspense fallback={<Loading />}>
         <Body searchParams={searchParams} />
@@ -35,17 +34,12 @@ async function Body({ searchParams }: Pick<PageProps<"/ersatztv">, "searchParams
   await requireUser();
   const { saved, error } = await searchParams;
   const doc = loadConfig();
-  const h = await headers();
-  const proto = h.get("x-forwarded-proto") ?? "http";
-  const base = `${proto}://${h.get("x-forwarded-host") ?? h.get("host")}`;
-  const token = getServiceToken();
   const key = ersatztvApiKey();
   const watch = watchStatus();
   const worker = workerInfo();
   const ends = listLiveEnds();
   const jobs = recentJobs(30);
   const rendered = new Set(renderedChannels().map((r) => r.number));
-  const renderJson = JSON.stringify({ url: base, token }, null, 2);
 
   return (
     <>
@@ -83,7 +77,7 @@ async function Body({ searchParams }: Pick<PageProps<"/ersatztv">, "searchParams
                     </form>
                   ) : (
                     <p className="text-sm text-zinc-500">
-                      To drive it from here, point its playout at <Code>tesn_render_{c.number}</Code> (see “Set up the renderer”).
+                      To drive it from here, point its playout at <Code>tesn_render_{c.number}</Code> (see <Link className="underline" href="/ersatztv/setup">Setup</Link>).
                     </p>
                   )}
                 </div>
@@ -91,75 +85,6 @@ async function Body({ searchParams }: Pick<PageProps<"/ersatztv">, "searchParams
             );
           })}
         </List>
-      </Section>
-
-      <Section
-        title="Set up the renderer"
-        intro="One generic script replays the plan; a two-line wrapper per channel tells it which channel it is. Trying it first on a spare test channel is the safest start."
-      >
-        <ol className="flex list-decimal flex-col gap-4 pl-5 text-sm">
-          <li>
-            Download <a className="underline" href="/ersatztv/files/tesn_render.py">tesn_render.py</a> and the wrapper of each channel (
-            {doc.channels.map((c, i) => (
-              <span key={c.number}>
-                {i > 0 && ", "}
-                <a className="underline" href={`/ersatztv/files/tesn_render_${c.number}.py`}>
-                  tesn_render_{c.number}.py
-                </a>
-              </span>
-            ))}
-            ) into ErsatzTV&apos;s scripted-schedules scripts folder.
-          </li>
-          <li>
-            Write <Code>/config/tesn/render.json</Code> in the ErsatzTV config folder (holds the service token: keep it there, not in Git):
-            <Disclosure title="Show render.json">
-              <pre className={pre}>{renderJson}</pre>
-              <p className="mt-2 text-xs text-zinc-500">
-                The URL is how this page was opened. ErsatzTV must reach it from its container: use the LAN address of the
-                TESN Control host if this one doesn&apos;t work from there.
-              </p>
-            </Disclosure>
-          </li>
-          <li>
-            Make sure the channel exists under{" "}
-            <Link className="underline" href="/channels">
-              Channels
-            </Link>{" "}
-            here with the same number as in ErsatzTV, so it has a plan. In ErsatzTV, give that channel a <b>Scripted</b>{" "}
-            schedule whose script is <Code>tesn_render_&lt;number&gt;</Code>.
-          </li>
-          <li>
-            Reset its playout. The log is <Code>/tmp/tesn_render.log</Code> in the ErsatzTV container (plan version per build), and
-            the channel shows up above as <Badge tone="ok">renderer</Badge>.
-          </li>
-        </ol>
-      </Section>
-
-      <Section title="Guide (XMLTV)" intro="ErsatzTV's guide with TESN's live programmes rewritten: no “LIVE ·” prefix, match-ups, match list, live flag. Never scores.">
-        <Facts
-          items={[
-            ["Guide URL", <Code key="u">{`${base}/xmltv.xml?token=…`}</Code>],
-            ["Source", <Code key="s">{`${doc.settings.ersatztvUrl.replace(/\/$/, "")}/iptv/xmltv.xml`}</Code>],
-          ]}
-        />
-        <Disclosure title="Show the full URL (with token)">
-          <pre className={pre}>{`${base}/xmltv.xml?token=${token}`}</pre>
-        </Disclosure>
-        <p className="mt-3 text-sm text-zinc-500">
-          Give this URL to your media server (Jellyfin, Plex, …) as its XMLTV guide once your channels run on the renderer.
-        </p>
-      </Section>
-
-      <Section
-        title="Service token"
-        intro="Used by the renderer (render.json) and the guide URL. Not part of the config export."
-        actions={
-          <form action={rotateToken}>
-            <Submit tone="quiet">New token</Submit>
-          </form>
-        }
-      >
-        <p className="text-sm text-zinc-500">A new token stops the old one at once: update render.json and the guide URL in your media server right after.</p>
       </Section>
 
       <Section
@@ -196,6 +121,26 @@ async function Body({ searchParams }: Pick<PageProps<"/ersatztv">, "searchParams
               ["Ended early (2 days)", ends.length ? ends.map((e) => `${e.key.replace("|", " on ")} at ${when(e.endedAt)} (planned ${when(e.plannedEnd)})`).join(" · ") : "none"],
             ]}
           />
+          <List>
+            <Disclosure title="Watch settings" meta={`${doc.liveWatch.offlineChecks} offline checks in a row · never before ${doc.liveWatch.minLiveMinutes} min`}>
+              <form action={saveLiveWatch} className="flex flex-col gap-3">
+                <Grid cols={3}>
+                  <Field label="Offline checks in a row" name="offlineChecks" type="number" min={1} defaultValue={doc.liveWatch.offlineChecks} />
+                  <Field
+                    label="Never end before (min after start)"
+                    name="minLiveMinutes"
+                    type="number"
+                    min={0}
+                    defaultValue={doc.liveWatch.minLiveMinutes}
+                    hint="Protects the pre-show."
+                  />
+                </Grid>
+                <div>
+                  <Submit>Save live watch</Submit>
+                </div>
+              </form>
+            </Disclosure>
+          </List>
         </div>
       </Section>
 

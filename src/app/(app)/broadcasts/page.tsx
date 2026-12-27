@@ -4,13 +4,13 @@ import { requireUser } from "@/auth/dal";
 import { moveRegion, saveRegion } from "@/config/actions";
 import { loadConfig } from "@/config/store";
 import { resolveEvents } from "@/events/resolve";
-import { Badge, Disclosure, Flash, List, Loading, Page, Section } from "../../ui";
-import { FeedRow } from "../feed-row";
-import { carriedBy, feedEntries } from "../feeds";
-import { MoveButtons } from "../feed-form";
-import { RegionForm } from "./region-form";
+import { Badge, Disclosure, Flash, List, Loading, Page, Section } from "@/app/ui";
+import { FeedRow } from "@/app/(app)/feed-row";
+import { carriedBy, feedEntries } from "@/app/(app)/feeds";
+import { MoveButtons } from "@/app/(app)/feed-form";
+import { RegionForm } from "@/app/(app)/broadcasts/region-form";
 
-export default function BroadcastsPage({ searchParams }: PageProps<"/regions">) {
+export default function BroadcastsPage({ searchParams }: PageProps<"/broadcasts">) {
   return (
     <Page
       title="Broadcasts"
@@ -23,7 +23,7 @@ export default function BroadcastsPage({ searchParams }: PageProps<"/regions">) 
   );
 }
 
-async function Body({ searchParams }: Pick<PageProps<"/regions">, "searchParams">) {
+async function Body({ searchParams }: Pick<PageProps<"/broadcasts">, "searchParams">) {
   await requireUser();
   const { saved, error } = await searchParams;
   const doc = loadConfig();
@@ -48,7 +48,7 @@ async function Body({ searchParams }: Pick<PageProps<"/regions">, "searchParams"
               <div key={r.key}>
                 <div className="mb-2 flex items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Link href={`/regions/${r.key}`} className="font-medium hover:underline">
+                    <Link href={`/broadcasts/regions/${r.key}`} className="font-medium hover:underline">
                       {r.name}
                     </Link>
                     <Badge>rank {r.rank}</Badge>
@@ -59,7 +59,7 @@ async function Body({ searchParams }: Pick<PageProps<"/regions">, "searchParams"
                     )}
                   </div>
                   <div className="flex items-center gap-2">
-                    <Link href={`/regions/${r.key}`} className="whitespace-nowrap text-sm text-zinc-500 hover:underline">
+                    <Link href={`/broadcasts/regions/${r.key}`} className="whitespace-nowrap text-sm text-zinc-500 hover:underline">
                       Edit region
                     </Link>
                     <MoveButtons
@@ -75,7 +75,7 @@ async function Body({ searchParams }: Pick<PageProps<"/regions">, "searchParams"
                   empty={
                     <>
                       No broadcast.{" "}
-                      <Link href={`/regions/${r.key}#add`} className="underline">
+                      <Link href={`/broadcasts/regions/${r.key}#add`} className="underline">
                         Add one
                       </Link>
                     </>

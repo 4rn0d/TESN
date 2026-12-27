@@ -3,7 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import { buildQuery, builderMatches, checkQuery, parseQuery, RELEASED_UNITS, type QueryParts, type ReleasedUnit } from "@/config/query";
 import type { PoolConfig } from "@/config/schema";
-import { Hidden, Submit } from "../ui";
+import { Hidden, Submit } from "@/app/ui";
 
 const inputCls =
   "w-full rounded-md border border-zinc-300 bg-transparent px-2.5 py-1.5 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700";

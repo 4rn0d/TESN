@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Badge, ListRow } from "../ui";
+import { Badge, ListRow } from "@/app/ui";
 import { relayState, type FeedEntry } from "./feeds";
 
 /** A broadcast or extra feed in a list, leading to its own page. */

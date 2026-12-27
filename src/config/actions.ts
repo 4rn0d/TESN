@@ -3,7 +3,6 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/auth/dal";
-import { refreshEvents } from "@/events/discover";
 import { parseConfigText } from "./io";
 import { parseRundown } from "./rundown";
 import {
@@ -160,24 +159,17 @@ export async function saveTiming(f: FormData) {
 }
 
 export async function saveLiveWatch(f: FormData) {
-  await edit("/settings", (doc) => {
+  await edit("/ersatztv", (doc) => {
     doc.liveWatch = { offlineChecks: num(f, "offlineChecks"), minLiveMinutes: num(f, "minLiveMinutes") };
   });
 }
 
 // ---- event discovery ---------------------------------------------------------------
 
-export async function refreshEventsNow() {
-  await requireUser();
-  const r = await refreshEvents(loadConfig().settings.vlrApiUrl);
-  done("/events", r.ok ? { ok: true, doc: loadConfig() } : { ok: false, errors: [`vlrggapi: ${r.error}`] },
-    r.ok ? `Refreshed: vlrggapi lists ${r.count} event(s).` : "1");
-}
-
-// ---- classification rules (/rules) ----------------------------------------------
+// ---- classification rules (/events/rules) ----------------------------------------------
 
 export async function saveClassification(f: FormData) {
-  await edit("/rules", (doc) => {
+  await edit("/events/rules", (doc) => {
     doc.classification.include = str(f, "include");
     doc.classification.minLiveTier = num(f, "minLiveTier");
   });
@@ -185,7 +177,7 @@ export async function saveClassification(f: FormData) {
 
 export async function saveTierRule(f: FormData) {
   const index = str(f, "index");
-  await edit("/rules", (doc) => {
+  await edit("/events/rules", (doc) => {
     const rule = { pattern: str(f, "pattern"), tier: num(f, "tier") };
     if (index === "") doc.classification.tierRules.push(rule);
     else doc.classification.tierRules[Number(index)] = rule;
@@ -193,24 +185,24 @@ export async function saveTierRule(f: FormData) {
 }
 
 export async function deleteTierRule(f: FormData) {
-  await edit("/rules", (doc) => {
+  await edit("/events/rules", (doc) => {
     doc.classification.tierRules.splice(idx(f), 1);
   }, "Rule deleted.");
 }
 
 export async function moveTierRule(f: FormData) {
-  await edit("/rules", (doc) => move(doc.classification.tierRules, idx(f), str(f, "dir")));
+  await edit("/events/rules", (doc) => move(doc.classification.tierRules, idx(f), str(f, "dir")));
 }
 
-// ---- regions and their broadcasts (/regions) --------------------------------------
+// ---- regions and their broadcasts (/broadcasts) --------------------------------------
 
 export async function saveRegion(f: FormData) {
   const original = str(f, "original");
-  const before = original ? `/regions/${original}` : "/regions";
+  const before = original ? `/broadcasts/regions/${original}` : "/broadcasts";
   let after = before;
   await edit((ok) => (ok ? after : before), (doc) => {
     const fields = { key: str(f, "key"), name: str(f, "name"), rank: num(f, "rank"), pattern: str(f, "pattern") };
-    after = `/regions/${encodeURIComponent(fields.key)}`;
+    after = `/broadcasts/regions/${encodeURIComponent(fields.key)}`;
     if (!original) {
       doc.regions.push({ ...fields, broadcasts: [], subregions: [] });
       return;
@@ -225,7 +217,7 @@ export async function saveRegion(f: FormData) {
 
 export async function deleteRegion(f: FormData) {
   const key = str(f, "original");
-  await edit("/regions", (doc) => {
+  await edit("/broadcasts", (doc) => {
     const r = doc.regions.find((x) => x.key === key);
     if (!r) return `Region ${key} no longer exists`;
     if (doc.eventOverrides.some((o) => o.region === key))
@@ -236,15 +228,15 @@ export async function deleteRegion(f: FormData) {
 }
 
 export async function moveRegion(f: FormData) {
-  await edit("/regions", (doc) => move(doc.regions, doc.regions.findIndex((r) => r.key === str(f, "original")), str(f, "dir")));
+  await edit("/broadcasts", (doc) => move(doc.regions, doc.regions.findIndex((r) => r.key === str(f, "original")), str(f, "dir")));
 }
 
-// sub-regions (/regions/[key])
+// sub-regions (/broadcasts/regions/[key])
 
 export async function saveSubregion(f: FormData) {
   const region = str(f, "region");
   const original = str(f, "original");
-  await edit(`/regions/${region}`, (doc) => {
+  await edit(`/broadcasts/regions/${region}`, (doc) => {
     const r = doc.regions.find((x) => x.key === region);
     if (!r) return `Region ${region} no longer exists`;
     const fields = {
@@ -266,7 +258,7 @@ export async function saveSubregion(f: FormData) {
 export async function deleteSubregion(f: FormData) {
   const region = str(f, "region");
   const key = str(f, "original");
-  await edit(`/regions/${region}`, (doc) => {
+  await edit(`/broadcasts/regions/${region}`, (doc) => {
     const r = doc.regions.find((x) => x.key === region);
     const s = r?.subregions.find((x) => x.key === key);
     if (!r || !s) return `Sub-region ${key} no longer exists`;
@@ -277,7 +269,7 @@ export async function deleteSubregion(f: FormData) {
 
 export async function moveSubregion(f: FormData) {
   const region = str(f, "region");
-  await edit(`/regions/${region}`, (doc) => {
+  await edit(`/broadcasts/regions/${region}`, (doc) => {
     const r = doc.regions.find((x) => x.key === region);
     if (r) move(r.subregions, r.subregions.findIndex((s) => s.key === str(f, "original")), str(f, "dir"));
   });
@@ -298,7 +290,7 @@ function broadcastsOf(doc: ConfigDoc, f: FormData): { list: FeedConfig[]; keyBas
 export async function saveBroadcast(f: FormData) {
   const region = str(f, "region");
   const original = str(f, "original");
-  const before = original ? `/broadcasts/${original}` : `/regions/${region}`;
+  const before = original ? `/broadcasts/${original}` : `/broadcasts/regions/${region}`;
   let after = before;
   await edit((ok) => (ok ? after : before), (doc) => {
     const target = broadcastsOf(doc, f);
@@ -313,7 +305,7 @@ export async function saveBroadcast(f: FormData) {
 export async function deleteBroadcast(f: FormData) {
   const region = str(f, "region");
   const key = str(f, "original");
-  await edit(`/regions/${region}`, (doc) => {
+  await edit(`/broadcasts/regions/${region}`, (doc) => {
     const target = broadcastsOf(doc, f);
     if (typeof target === "string") return target;
     const i = target.list.findIndex((b) => b.liveKey === key);
@@ -324,7 +316,7 @@ export async function deleteBroadcast(f: FormData) {
 
 export async function moveBroadcast(f: FormData) {
   const region = str(f, "region");
-  await edit(`/regions/${region}`, (doc) => {
+  await edit(`/broadcasts/regions/${region}`, (doc) => {
     const target = broadcastsOf(doc, f);
     if (typeof target !== "string")
       move(target.list, target.list.findIndex((b) => b.liveKey === str(f, "original")), str(f, "dir"));
@@ -460,7 +452,7 @@ export async function checkRelay(f: FormData) {
 async function relayForm(f: FormData) {
   await requireUser();
   const back = str(f, "back");
-  const page = /^\/(broadcasts\/[A-Z][A-Z0-9_]*|regions|events\/\d+)$/.test(back) ? back : "/regions";
+  const page = /^\/(broadcasts\/[A-Z][A-Z0-9_]*|broadcasts|events\/\d+)$/.test(back) ? back : "/broadcasts";
   const fail = (message: string) => done(page, { ok: false, errors: [message] });
 
   const doc = loadConfig();
@@ -522,7 +514,7 @@ export async function addChannel(f: FormData) {
       anchoredShows: [],
     });
   });
-  done(result.ok ? `/channels/${number}` : "/channels", result, "Channel added. Set up its day grid: shared pools are added as you pick them.");
+  done(result.ok ? channelPage(number, "schedule") : "/channels", result, "Channel added. Set up its day grid: shared pools are added as you pick them.");
 }
 
 export async function updateChannel(f: FormData) {
@@ -537,7 +529,7 @@ export async function updateChannel(f: FormData) {
     c.role = str(f, "role") as ChannelConfig["role"];
     c.liveKeys = f.getAll("liveKeys").map(String);
   });
-  done(`/channels/${result.ok ? number : original}`, result);
+  done(channelPage(result.ok ? number : original, str(f, "tab") === "settings" ? "settings" : "live"), result);
 }
 
 export async function deleteChannel(f: FormData) {
@@ -546,12 +538,21 @@ export async function deleteChannel(f: FormData) {
   const result = updateConfig((doc) => {
     doc.channels = doc.channels.filter((c) => c.number !== number);
   });
-  done(result.ok ? "/channels" : `/channels/${number}`, result, `Channel ${number} deleted.`);
+  done(result.ok ? "/channels" : channelPage(number, "settings"), result, `Channel ${number} deleted.`);
 }
 
-function onChannel(f: FormData, change: (c: ChannelConfig, doc: ConfigDoc) => void | string, saved?: string) {
+/** A channel's page, on one of its tabs (src/app/(app)/sections.ts). */
+const channelPage = (number: string, tab: "live" | "schedule" | "pools" | "settings" = "live") =>
+  tab === "live" ? `/channels/${number}` : `/channels/${number}/${tab}`;
+
+function onChannel(
+  f: FormData,
+  tab: "schedule" | "pools",
+  change: (c: ChannelConfig, doc: ConfigDoc) => void | string,
+  saved?: string,
+) {
   const number = str(f, "channel");
-  return edit(`/channels/${number}`, (doc) => {
+  return edit(channelPage(number, tab), (doc) => {
     const c = findChannel(doc, number);
     if (!c) return `Channel ${number} no longer exists`;
     return change(c, doc);
@@ -603,7 +604,7 @@ function poolInUse(doc: ConfigDoc, key: string, channels: ChannelConfig[]): stri
 export async function saveSharedPool(f: FormData) {
   const original = str(f, "original");
   const pool = poolFields(f);
-  await edit("/pools", (doc) => {
+  await edit("/library/pools", (doc) => {
     if (!original) {
       if (doc.pools.some((p) => p.key === pool.key)) return `There's already a shared pool ${pool.key}`;
       doc.pools.push(pool);
@@ -628,7 +629,7 @@ export async function saveSharedPool(f: FormData) {
 
 export async function deleteSharedPool(f: FormData) {
   const key = str(f, "original");
-  await edit("/pools", (doc) => {
+  await edit("/library/pools", (doc) => {
     const listing = doc.channels.filter((c) => c.pools.includes(key));
     const busy = poolInUse(doc, key, listing);
     if (busy) return busy;
@@ -641,7 +642,7 @@ export async function deleteSharedPool(f: FormData) {
 export async function savePool(f: FormData) {
   const original = str(f, "original");
   const pool = poolFields(f);
-  await onChannel(f, (c) => {
+  await onChannel(f, "pools", (c) => {
     if (!original) {
       if (c.pools.some((p) => poolKeyOf(p) === pool.key))
         return `Channel ${c.number} already has a pool ${pool.key}`;
@@ -658,7 +659,7 @@ export async function savePool(f: FormData) {
 /** Take a pool (shared or own) off a channel. */
 export async function deletePool(f: FormData) {
   const key = str(f, "original");
-  await onChannel(f, (c, doc) => {
+  await onChannel(f, "pools", (c, doc) => {
     const busy = poolInUse(doc, key, [c]);
     if (busy) return busy;
     c.pools = c.pools.filter((p) => poolKeyOf(p) !== key);
@@ -667,7 +668,7 @@ export async function deletePool(f: FormData) {
 
 export async function addSharedPoolToChannel(f: FormData) {
   const key = str(f, "key");
-  await onChannel(f, (c, doc) => {
+  await onChannel(f, "pools", (c, doc) => {
     if (!doc.pools.some((p) => p.key === key)) return `Shared pool ${key} no longer exists`;
     if (c.pools.some((p) => poolKeyOf(p) === key)) return `Channel ${c.number} already has a pool ${key}`;
     c.pools.push(key);
@@ -677,7 +678,7 @@ export async function addSharedPoolToChannel(f: FormData) {
 /** A shared pool becomes this channel's own copy, to change for this channel only. Keeps its place. */
 export async function customisePool(f: FormData) {
   const key = str(f, "key");
-  await onChannel(f, (c, doc) => {
+  await onChannel(f, "pools", (c, doc) => {
     const shared = doc.pools.find((p) => p.key === key);
     const i = c.pools.indexOf(key);
     if (!shared || i < 0) return `Channel ${c.number} doesn't use shared pool ${key}`;
@@ -688,7 +689,7 @@ export async function customisePool(f: FormData) {
 /** The channel's own pool gives way to the shared pool of the same key. Keeps its place. */
 export async function useSharedPool(f: FormData) {
   const key = str(f, "key");
-  await onChannel(f, (c, doc) => {
+  await onChannel(f, "pools", (c, doc) => {
     const i = c.pools.findIndex((p) => !isShared(p) && p.key === key);
     if (i < 0 || !doc.pools.some((p) => p.key === key)) return `No shared pool ${key} to switch to`;
     c.pools[i] = key;
@@ -698,7 +699,7 @@ export async function useSharedPool(f: FormData) {
 /** The channel's own pool becomes shared; other channels with the very same pool list it by key too. */
 export async function sharePool(f: FormData) {
   const key = str(f, "key");
-  await onChannel(f, (c, doc) => {
+  await onChannel(f, "pools", (c, doc) => {
     const own = c.pools.find((p): p is PoolConfig => !isShared(p) && p.key === key);
     if (!own) return `Channel ${c.number} has no own pool ${key}`;
     if (doc.pools.some((p) => p.key === key)) return `There's already a shared pool ${key}`;
@@ -713,7 +714,7 @@ export async function sharePool(f: FormData) {
 // dayparts (kept sorted by start hour)
 export async function saveDaypart(f: FormData) {
   const index = str(f, "index");
-  await onChannel(f, (c) => {
+  await onChannel(f, "schedule", (c) => {
     const d = {
       start: num(f, "start"),
       end: num(f, "end"),
@@ -728,7 +729,7 @@ export async function saveDaypart(f: FormData) {
 }
 
 export async function deleteDaypart(f: FormData) {
-  await onChannel(f, (c) => {
+  await onChannel(f, "schedule", (c) => {
     c.dayparts.splice(idx(f), 1);
   }, "Daypart deleted.");
 }
@@ -736,7 +737,7 @@ export async function deleteDaypart(f: FormData) {
 // anchored shows
 export async function saveAnchoredShow(f: FormData) {
   const index = str(f, "index");
-  await onChannel(f, (c) => {
+  await onChannel(f, "schedule", (c) => {
     const days = WEEKDAYS.filter((d) => f.getAll("days").includes(d));
     const a = { pool: str(f, "pool"), time: str(f, "time"), slidesAfterLive: f.get("slidesAfterLive") === "on", days };
     if (index === "") c.anchoredShows.push(a);
@@ -745,7 +746,7 @@ export async function saveAnchoredShow(f: FormData) {
 }
 
 export async function deleteAnchoredShow(f: FormData) {
-  await onChannel(f, (c) => {
+  await onChannel(f, "schedule", (c) => {
     c.anchoredShows.splice(idx(f), 1);
   }, "Anchored show deleted.");
 }
@@ -756,7 +757,7 @@ const oneOf = <T extends string>(v: string, options: readonly T[], fallback: T):
 
 export async function saveShow(f: FormData) {
   const original = str(f, "original");
-  await edit("/shows", (doc) => {
+  await edit("/library/shows", (doc) => {
     const rundown = parseRundown(str(f, "rundown"));
     if (typeof rundown === "string") return rundown;
     const show: ShowConfig = {
@@ -803,7 +804,7 @@ export async function saveShow(f: FormData) {
 
 export async function deleteShow(f: FormData) {
   const key = str(f, "original");
-  await edit("/shows", (doc) => {
+  await edit("/library/shows", (doc) => {
     const uses = [
       ...doc.channels.flatMap((c) => [
         ...c.dayparts.filter((d) => d.pool === key).map((d) => `channel ${c.number}'s ${d.label} daypart`),
@@ -818,7 +819,7 @@ export async function deleteShow(f: FormData) {
 }
 
 export async function saveLiveShows(f: FormData) {
-  await edit("/shows", (doc) => {
+  await edit("/library/shows", (doc) => {
     doc.liveShows = {
       pregame: opt(f, "pregame"),
       pregameMinutes: num(f, "pregameMinutes"),
@@ -841,7 +842,7 @@ function jsonObject(f: FormData, k: string, label: string): Record<string, unkno
 
 export async function saveGraphics(f: FormData) {
   const original = str(f, "original");
-  await edit("/graphics", (doc) => {
+  await edit("/library/graphics", (doc) => {
     const variables = jsonObject(f, "variables", "Variables");
     const options = jsonObject(f, "options", "Options");
     if (typeof variables === "string") return variables;
@@ -865,7 +866,7 @@ export async function saveGraphics(f: FormData) {
 
 export async function deleteGraphics(f: FormData) {
   const name = str(f, "original");
-  await edit("/graphics", (doc) => {
+  await edit("/library/graphics", (doc) => {
     doc.graphics = doc.graphics.filter((g) => g.name !== name);
   }, `Preset "${name}" deleted.`);
 }
@@ -875,19 +876,19 @@ export async function deleteGraphics(f: FormData) {
 export async function importConfig(f: FormData) {
   await requireUser();
   if (f.get("confirm") !== "on")
-    done("/config", { ok: false, errors: ["Tick the box to confirm: import replaces the whole config."] });
+    done("/settings/import", { ok: false, errors: ["Tick the box to confirm: import replaces the whole config."] });
   const file = f.get("file");
   let text = str(f, "text");
   if (file instanceof File && file.size > 0) text = await file.text();
-  if (!text) done("/config", { ok: false, errors: ["Choose a file or paste the YAML."] });
+  if (!text) done("/settings/import", { ok: false, errors: ["Choose a file or paste the YAML."] });
   let parsed: unknown;
   try {
     parsed = parseConfigText(text);
   } catch (err) {
-    done("/config", { ok: false, errors: [err instanceof Error ? err.message : String(err)] });
+    done("/settings/import", { ok: false, errors: [err instanceof Error ? err.message : String(err)] });
   }
   const result = saveConfig(parsed);
-  done("/config", result, result.ok
+  done("/settings/import", result, result.ok
     ? `Imported: ${result.doc.regions.length} region(s), ${result.doc.eventOverrides.length} event override(s), ${result.doc.channels.length} channel(s), ${result.doc.graphics.length} graphics preset(s).`
     : "1");
 }

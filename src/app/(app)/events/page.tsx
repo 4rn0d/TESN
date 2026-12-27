@@ -1,20 +1,22 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/dal";
-import { refreshEventsNow } from "@/config/actions";
+import { refreshNow } from "@/planner/actions";
 import type { ResolvedEvent } from "@/events/classify";
 import { resolveEvents } from "@/events/resolve";
-import { Code, Flash, Loading, Notice, Page, Submit } from "../../ui";
+import { Code, Flash, Hidden, Loading, Notice, Page, Submit } from "@/app/ui";
+import { EVENTS_TABS } from "@/app/(app)/sections";
 
 export default function EventsPage({ searchParams }: PageProps<"/events">) {
   return (
     <Page
       title="Events"
+      tabs={EVENTS_TABS}
       intro={
         <>
-          Found automatically in vlrggapi and classified by the <Link href="/rules" className="underline">rules</Link>.
+          Found automatically in vlrggapi and classified by the <Link href="/events/rules" className="underline">rules</Link>.
           An event goes live when its tier is high enough and its region has an official{" "}
-          <Link href="/regions" className="underline">broadcast</Link>. Open an event to correct it by hand.
+          <Link href="/broadcasts" className="underline">broadcast</Link>. Open an event to correct it by hand.
         </>
       }
     >
@@ -56,7 +58,8 @@ async function Body({ searchParams }: Pick<PageProps<"/events">, "searchParams">
           <Link href={all ? "/events" : "/events?all=1"} className="text-sm text-zinc-600 underline dark:text-zinc-400">
             {all ? "Hide non-VCT events" : `Show all ${events.length}`}
           </Link>
-          <form action={refreshEventsNow}>
+          <form action={refreshNow}>
+            <Hidden name="back" value="/events" />
             <Submit tone="quiet">Refresh from vlrggapi</Submit>
           </form>
         </div>

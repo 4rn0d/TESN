@@ -1,5 +1,5 @@
 import type { RegionConfig } from "@/config/schema";
-import { Field, Grid, Hidden, Submit } from "../../ui";
+import { Field, Grid, Hidden, Submit } from "@/app/ui";
 
 /** Add (no region) or edit a region's key, name, rank and title pattern. */
 export function RegionForm({ action, region }: { action: (f: FormData) => Promise<void>; region?: RegionConfig }) {

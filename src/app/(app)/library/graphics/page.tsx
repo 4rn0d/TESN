@@ -4,12 +4,14 @@ import { deleteGraphics, saveGraphics } from "@/config/actions";
 import { GRAPHICS_WHEN_OPTIONS } from "@/config/labels";
 import type { GraphicsConfig } from "@/config/schema";
 import { loadConfig } from "@/config/store";
-import { Badge, Code, Disclosure, Field, Flash, Grid, Hidden, List, Loading, Page, Select, Submit, TextArea } from "../../ui";
+import { Badge, Code, Disclosure, Field, Flash, Grid, Hidden, List, Loading, Page, Select, Submit, TextArea } from "@/app/ui";
+import { LIBRARY_TABS } from "@/app/(app)/sections";
 
-export default function GraphicsPage({ searchParams }: PageProps<"/graphics">) {
+export default function GraphicsPage({ searchParams }: PageProps<"/library/graphics">) {
   return (
     <Page
-      title="Graphics"
+      title="Library"
+      tabs={LIBRARY_TABS}
       intro={
         <>
           On-screen graphics turned on by the planner, e.g. the Post Game results bar. Element files are ErsatzTV
@@ -25,7 +27,7 @@ export default function GraphicsPage({ searchParams }: PageProps<"/graphics">) {
   );
 }
 
-async function Body({ searchParams }: Pick<PageProps<"/graphics">, "searchParams">) {
+async function Body({ searchParams }: Pick<PageProps<"/library/graphics">, "searchParams">) {
   await requireUser();
   const { saved, error } = await searchParams;
   const doc = loadConfig();

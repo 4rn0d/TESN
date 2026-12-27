@@ -6,10 +6,10 @@ import { deleteBroadcast, deleteExtraFeed, saveBroadcast, saveExtraFeed } from "
 import { allFeeds } from "@/config/schema";
 import { loadConfig } from "@/config/store";
 import { resolveEvents } from "@/events/resolve";
-import { Badge, Code, DangerZone, Flash, Hidden, List, ListRow, Loading, Page, Section, Submit } from "../../../ui";
-import { FeedForm } from "../../feed-form";
-import { carriedBy, feedEntries, relayState } from "../../feeds";
-import { RelayHelp } from "../../relay-help";
+import { Badge, Code, DangerZone, Flash, Hidden, List, ListRow, Loading, Page, Section, Submit } from "@/app/ui";
+import { FeedForm } from "@/app/(app)/feed-form";
+import { carriedBy, feedEntries, relayState } from "@/app/(app)/feeds";
+import { RelayHelp } from "@/app/(app)/relay-help";
 
 export default function BroadcastPage(props: PageProps<"/broadcasts/[liveKey]">) {
   return (

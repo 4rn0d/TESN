@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import logo from "./tesn-logo.png";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { TabList, Tabs, type Tab } from "./tabs";
 
 // ---- auth pages -------------------------------------------------------------
 
@@ -59,6 +60,7 @@ export function Page({
   back,
   badges,
   actions,
+  tabs,
   children,
 }: {
   title: ReactNode;
@@ -67,11 +69,13 @@ export function Page({
   back?: { href: string; label: string };
   badges?: ReactNode;
   actions?: ReactNode;
+  /** Sub-pages, shown under the title (see tabs.tsx). */
+  tabs?: Tab[];
   children: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
+      <header className={`flex flex-col gap-1.5 ${tabs ? "border-b border-zinc-200 dark:border-zinc-800" : ""}`}>
         {back && (
           <Link href={back.href} className="w-fit text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
             ← {back.label}
@@ -85,6 +89,13 @@ export function Page({
           {actions && <div className="flex items-center gap-2">{actions}</div>}
         </div>
         {intro && <p className="max-w-3xl text-sm text-zinc-600 dark:text-zinc-400">{intro}</p>}
+        {tabs && (
+          <div className="mt-3">
+            <Suspense fallback={<TabList tabs={tabs} />}>
+              <Tabs tabs={tabs} />
+            </Suspense>
+          </div>
+        )}
       </header>
       {children}
     </div>
@@ -105,7 +116,7 @@ export function Section({
   id?: string;
 }) {
   return (
-    <section id={id} className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+    <section id={id} className="scroll-mt-6 rounded-xl border border-zinc-200 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-950">
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
           <h2 className="font-semibold">{title}</h2>

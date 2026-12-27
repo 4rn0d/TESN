@@ -6,14 +6,16 @@ import { isShared, knownLibraries, poolChannels, showsUsing } from "@/config/poo
 import { TEAMS_PLACEHOLDER, type ConfigDoc, type PoolConfig } from "@/config/schema";
 import { loadConfig } from "@/config/store";
 import { FILLER } from "@/runtime/plan-service";
-import { Badge, Code, Disclosure, Flash, Hidden, List, Loading, Notice, Page, Section, Submit } from "../../ui";
-import { PoolForm } from "../pool-form";
-import { loadPoolStatus, PoolStatusBadge, type ChannelPoolStatus } from "../pool-status";
+import { Badge, Code, Disclosure, Flash, Hidden, List, Loading, Notice, Page, Section, Submit } from "@/app/ui";
+import { LIBRARY_TABS } from "@/app/(app)/sections";
+import { PoolForm } from "@/app/(app)/pool-form";
+import { loadPoolStatus, PoolStatusBadge, type ChannelPoolStatus } from "@/app/(app)/pool-status";
 
-export default function PoolsPage(props: PageProps<"/pools">) {
+export default function PoolsPage(props: PageProps<"/library/pools">) {
   return (
     <Page
-      title="Pools"
+      title="Library"
+      tabs={LIBRARY_TABS}
       intro={
         <>
           A pool is an ErsatzTV search or collection that channels draw programmes from. Define a pool once here and any
@@ -30,7 +32,7 @@ export default function PoolsPage(props: PageProps<"/pools">) {
 
 const ORDER_LABEL: Record<PoolConfig["order"], string> = { shuffle: "shuffle", chronological: "oldest first" };
 
-async function Body({ searchParams }: Pick<PageProps<"/pools">, "searchParams">) {
+async function Body({ searchParams }: Pick<PageProps<"/library/pools">, "searchParams">) {
   await requireUser();
   const { saved, error } = await searchParams;
   const doc = loadConfig();
@@ -75,7 +77,7 @@ async function Body({ searchParams }: Pick<PageProps<"/pools">, "searchParams">)
                     </div>
                     <div className="mt-0.5 truncate font-mono text-xs text-zinc-500">{pool.query}</div>
                   </div>
-                  <Link href={`/channels/${channel.number}#pools`} className="whitespace-nowrap text-sm text-zinc-500 hover:underline">
+                  <Link href={`/channels/${channel.number}/pools`} className="whitespace-nowrap text-sm text-zinc-500 hover:underline">
                     {channel.number} · {channel.name} ›
                   </Link>
                 </div>
@@ -173,7 +175,7 @@ function Usage({
       ))}
       {shows.length > 0 && (
         <li>
-          <Link href="/shows" className="font-medium hover:underline">
+          <Link href="/library/shows" className="font-medium hover:underline">
             Shows
           </Link>
           <span className="text-zinc-500">: {shows.join(", ")}</span>
